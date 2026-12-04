@@ -8,7 +8,14 @@
  */
 
 import type { Api, Model, ThinkingLevel } from "@earendil-works/pi-ai";
-import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import {
+	completePruningSummary,
+	type SummarizerContext,
+	summarizationExceptionFailure,
+} from "./summarizer-provider.js";
+
+export type { SummarizerContext } from "./summarizer-provider.js";
+
 import {
 	type SummaryResponseParser,
 	structuredSummaryResponseParser,
@@ -61,45 +68,6 @@ export type SummarizeBatchResult =
 	| SummarizeBatchSuccess
 	| SummarizeBatchFailure;
 
-const PI_AI_ROOT_SPECIFIER = "@earendil-works/pi-ai";
-const PI_AI_COMPAT_SPECIFIER = "@earendil-works/pi-ai/compat";
-
-interface CompleteSimpleResponse {
-	stopReason?: string;
-	errorMessage?: string;
-	content: Array<{ type: string; text?: string }>;
-	usage?: { input: number; output: number; totalTokens: number };
-}
-
-type CompleteSimpleFn = (
-	model: unknown,
-	context: unknown,
-	options: unknown,
-) => Promise<CompleteSimpleResponse>;
-
-let cachedCompleteSimple: CompleteSimpleFn | null = null;
-
-async function loadCompleteSimple(): Promise<CompleteSimpleFn> {
-	if (cachedCompleteSimple) return cachedCompleteSimple;
-
-	const dynamicImport = (specifier: string) =>
-		import(specifier) as Promise<{ completeSimple?: CompleteSimpleFn }>;
-
-	const rootModule = await dynamicImport(PI_AI_ROOT_SPECIFIER);
-	const compatModule = rootModule.completeSimple
-		? null
-		: await dynamicImport(PI_AI_COMPAT_SPECIFIER);
-	const completeSimple =
-		rootModule.completeSimple ?? compatModule?.completeSimple;
-
-	if (!completeSimple) {
-		throw new Error("Pi AI completeSimple API is unavailable.");
-	}
-
-	cachedCompleteSimple = completeSimple;
-	return completeSimple;
-}
-
 export const SUMMARIZER_SYSTEM_PROMPT = `You are a concise technical summarizer. Summarize tool outputs for a coding assistant's context window. Preserve key findings, file paths, error messages, and decisions. Omit noise, repetitive formatting, and overly verbose output.`;
 
 export const SUMMARIZER_USER_PROMPT_PREFIX = `Summarize each of the following tool outputs. Prefer strict JSON using the exact schema below. If JSON is unavailable, use the markdown fallback with one heading per tool ref.
@@ -129,7 +97,7 @@ Rules:
  */
 export function resolveSummarizerModel(
 	settings: Pick<ToolOutputPruningSettings, "toolOutputSummarizerModel">,
-	ctx: ExtensionContext,
+	ctx: SummarizerContext,
 ): { model: Model<Api> | undefined; isFallback: boolean; warning?: string } {
 	const currentModel = ctx.model;
 	const spec = settings.toolOutputSummarizerModel;
@@ -207,13 +175,19 @@ function resolveReasoning(
 export async function summarizeBatch(
 	inputs: SummarizerInput[],
 	settings: ToolOutputPruningSettings,
-	ctx: ExtensionContext,
+	ctx: SummarizerContext,
 	options?: SummarizeBatchOptions,
 ): Promise<SummarizeBatchResult> {
 	if (inputs.length === 0) {
 		return { ok: true, summaries: new Map(), totalChars: 0 };
 	}
 
+	const signal =
+		options?.signal && ctx.signal
+			? AbortSignal.any([options.signal, ctx.signal])
+			: (options?.signal ?? ctx.signal);
+	if (signal?.aborted)
+		return summarizationExceptionFailure(undefined, "provider request", signal);
 	const modelInfo = resolveSummarizerModel(settings, ctx);
 	if (modelInfo.warning && ctx.hasUI) {
 		ctx.ui.notify(modelInfo.warning, "warning");
@@ -223,25 +197,6 @@ export async function summarizeBatch(
 		return {
 			ok: false,
 			error: "No model available for summarization",
-			aborted: false,
-		};
-	}
-
-	const registry = ctx.modelRegistry;
-	let auth: Awaited<ReturnType<typeof registry.getApiKeyAndHeaders>>;
-	try {
-		auth = await registry.getApiKeyAndHeaders(model);
-	} catch (err) {
-		return buildSummarizationExceptionFailure(
-			err,
-			"auth lookup",
-			options?.signal,
-		);
-	}
-	if (!auth.ok) {
-		return {
-			ok: false,
-			error: "Auth unavailable for summarizer model",
 			aborted: false,
 		};
 	}
@@ -266,16 +221,19 @@ export async function summarizeBatch(
 
 	const reasoning = resolveReasoning(settings.toolOutputSummarizerThinking);
 	const streamOptions = {
-		apiKey: auth.apiKey,
-		headers: auth.headers,
-		signal: options?.signal,
+		signal,
 		maxTokens: Math.min(2048, settings.toolOutputSummaryMaxChars * 2),
 		...(reasoning ? { reasoning } : {}),
 	};
 
 	try {
-		const completeSimple = await loadCompleteSimple();
-		const response = await completeSimple(model, context, streamOptions);
+		const completion = await completePruningSummary(ctx, {
+			model,
+			context,
+			options: streamOptions,
+		});
+		if (!completion.ok) return completion;
+		const response = completion.response;
 
 		if (response.stopReason === "aborted") {
 			return {
@@ -345,25 +303,6 @@ export async function summarizeBatch(
 		}
 		return result;
 	} catch (err) {
-		return buildSummarizationExceptionFailure(
-			err,
-			"provider request",
-			options?.signal,
-		);
+		return summarizationExceptionFailure(err, "provider request", signal);
 	}
-}
-
-function buildSummarizationExceptionFailure(
-	err: unknown,
-	phase: "auth lookup" | "provider request",
-	signal?: AbortSignal,
-): SummarizeBatchFailure {
-	const aborted =
-		(err instanceof Error && err.name === "AbortError") ||
-		signal?.aborted === true;
-	return {
-		ok: false,
-		error: aborted ? "Summarization aborted" : `Summarization ${phase} failed`,
-		aborted,
-	};
 }

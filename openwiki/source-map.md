@@ -82,7 +82,9 @@
 | `coordinator.ts` | `ToolOutputPruningCoordinator` — event-shaped facade | New lifecycle methods; query methods |
 | `lifecycle.ts` | Flush lifecycle; atomicity; message-end detection | Flush logic; atomicity guards |
 | `capture.ts` | Batch capture; eligibility; args preview; snippets | Capture rules; preview/snippet limits |
-| `summarizer.ts` | LLM summarization via `completeSimple`; model resolution | Summarizer prompt; model resolution; thinking level |
+| `summarizer.ts` | LLM summary orchestration and parsing | Summarizer prompt; model resolution; thinking level |
+| `summarizer-provider.ts` | Provider-aware transport and cancellation | Registry routing; legacy auth overrides; abort checks |
+| `branch-outputs.ts` | Unedited branch output selection | Context-edit exclusions for pruning, summarization and recovery |
 | `summary-response-parser.ts` | JSON/markdown response parsing | Response format; parsing logic |
 | `indexer.ts` | `indexToolResultsFromBranch` — reconcile with branch | Indexing logic |
 | `pruner.ts` | `applyToolOutputPruning` — context stubbing | Stub format; matching logic |

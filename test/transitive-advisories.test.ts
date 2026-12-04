@@ -6,11 +6,14 @@ const lock = JSON.parse(
 ) as { packages: Record<string, { version?: string }> };
 
 // These are the first releases outside the advisory ranges reported by npm
-// audit for the locked dev tree. Pi's bundled undici needs an SDK upgrade.
+// audit for the locked dev tree. Overrides also cover Pi's exact dependency pins.
 const patched = [
 	["esbuild", [0, 28, 1]],
 	["nanoid", [3, 3, 18]],
 	["postcss", [8, 5, 23]],
+	["cross-spawn", [7, 1, 2]],
+	["minimatch", [11, 0, 10]],
+	["ws", [8, 23, 1]],
 ] as const;
 
 type LockedPackage = { version?: string };

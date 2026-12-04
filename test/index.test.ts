@@ -1266,6 +1266,9 @@ describe("@davehardy20/pi-compact-plus", () => {
 				contextUsage: { tokens: 80000, percent: 80 },
 				messages: [toolResult],
 			});
+			ctx.modelRegistry.streamSimple?.mockReturnValue({
+				result: completeSimple,
+			});
 
 			await turnEndHandler(
 				{
@@ -6057,6 +6060,7 @@ describe("Tool-output pruning commands", () => {
 				},
 			],
 		});
+		ctx.modelRegistry.streamSimple?.mockReturnValue({ result: completeSimple });
 		await compactPlusCommand.handler("tool-prune flush", ctx);
 
 		expect(ctx.ui.notify).toHaveBeenCalledWith(

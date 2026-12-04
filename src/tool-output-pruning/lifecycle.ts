@@ -1,5 +1,4 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import {
 	getAssistantToolCallBlocks,
 	isAssistantMessage,
@@ -15,7 +14,7 @@ import {
 	type ToolOutputBranchEntry,
 } from "./record-identity.js";
 import type { ToolOutputPruningState } from "./state.js";
-import { summarizeBatch } from "./summarizer.js";
+import { type SummarizerContext, summarizeBatch } from "./summarizer.js";
 import type { ToolOutputPruningSettings, ToolOutputRecord } from "./types.js";
 import { MAX_SUMMARIZER_INPUTS_PER_BATCH } from "./types.js";
 
@@ -123,7 +122,7 @@ export function buildSummarizerInputs(
 export async function flushPendingBatches(
 	state: ToolOutputPruningState,
 	settings: ToolOutputPruningSettings,
-	ctx: ExtensionContext,
+	ctx: SummarizerContext,
 	branchEntries: ToolOutputBranchEntry[],
 	pi: { appendEntry: (customType: string, data?: unknown) => void },
 ): Promise<FlushResult> {
@@ -138,11 +137,25 @@ export async function flushPendingBatches(
 	// Snapshot the full finalized array because indexing may trim/replace it before
 	// a later appendEntry side effect fails. Length-only rollback can keep failed
 	// records while dropping older finalized records.
+	const generation = state.currentFlushGeneration;
+	const pending = state.pendingSnapshot();
+	const signal = ctx.signal
+		? AbortSignal.any([ctx.signal, state.currentFlushSignal])
+		: state.currentFlushSignal;
+	const clearCaptured = () => {
+		for (const batch of pending.pendingBatches)
+			state.removePendingBatch(batch.batchId);
+	};
+	const superseded = (): FlushResult => ({
+		ok: false,
+		indexedCount: 0,
+		prunedCount: 0,
+		error: "flush superseded",
+	});
 	const finalizedRecordsBefore = state.finalizedSnapshot();
 	let failurePhase = "summarization setup";
 
 	try {
-		const pending = state.pendingSnapshot();
 		const inputs = buildSummarizerInputs(
 			pending.pendingRecords,
 			branchEntries,
@@ -152,7 +165,7 @@ export async function flushPendingBatches(
 		if (inputs === null) {
 			// Atomicity violation: not all pending records are resolvable or within limits
 			state.recordSummaryError();
-			state.resetPending();
+			clearCaptured();
 			return {
 				ok: false,
 				indexedCount: 0,
@@ -162,11 +175,21 @@ export async function flushPendingBatches(
 			};
 		}
 
-		const result = await summarizeBatch(inputs, settings, ctx);
+		const result = await summarizeBatch(inputs, settings, ctx, { signal });
+		if (!state.isCurrentFlush(generation)) return superseded();
+		if (signal.aborted) {
+			clearCaptured();
+			return {
+				ok: false,
+				indexedCount: 0,
+				prunedCount: 0,
+				error: "Summarization aborted",
+			};
+		}
 
 		if (!result.ok) {
 			state.recordSummaryError();
-			state.resetPending();
+			clearCaptured();
 			return {
 				ok: false,
 				indexedCount: 0,
@@ -221,7 +244,7 @@ export async function flushPendingBatches(
 		);
 
 		state.recordSummarySuccess();
-		state.resetPending();
+		clearCaptured();
 
 		return {
 			ok: true,
@@ -229,10 +252,11 @@ export async function flushPendingBatches(
 			prunedCount: 0,
 		};
 	} catch {
+		if (!state.isCurrentFlush(generation)) return superseded();
 		// Roll back any partially finalized records to preserve atomicity.
 		state.replaceFinalizedRecords(finalizedRecordsBefore);
 		state.recordSummaryError();
-		state.resetPending();
+		clearCaptured();
 		return {
 			ok: false,
 			indexedCount: 0,
@@ -240,7 +264,7 @@ export async function flushPendingBatches(
 			error: `flush error: ${failurePhase} failed`,
 		};
 	} finally {
-		state.endFlush();
+		state.endFlush(generation);
 	}
 }
 
