@@ -54,6 +54,12 @@ If all guards pass, state is set (`selectedMode`, `isCompacting=true`, `lastComp
 
 **Common failure mode:** If auto-compaction never triggers, check: (0) Is `disableAutoCompaction` set (env `COMPACT_PLUS_DISABLE_AUTO_COMPACTION` or settings file)? Is this an ephemeral headless child (json/print/rpc mode with no session file)? (1) is `getEffectiveUsage` returning valid data? (2) Is cooldown too long? (3) Is regrowth guard blocking because `lastCompactTokens` is close to current tokens? (4) Is pruning flush in progress?
 
+### Pruning overlap at settlement
+
+Pi awaits normal final-message pruning, including failures, before `agent_settled`. An overlapping manual `/compact-plus tool-prune flush` can outlive that response. On current unsupported SDKs, settlement consumes and drops that candidate while pruning is pending or active. No detached continuation, readiness wait, event-loop yield, polling or extra pruning request is scheduled. Active provider calls remain visible across pending-state resets. A newer final turn may compact normally once pruning has finished. The rejected extension-only retry could race input hidden by later settled handlers or earlier input/auth hooks; its source and test snapshots are retained locally under `agent/state/pl-0a8e/rejected-retry/`. SDK-owned recovery remains prerequisite `pl-0a8e`; its implementation and exact-version runtime rollout are separate gates.
+
+This narrow manual-overlap failure was originally reproduced offline on Pi 1.3.0 and 1.5.2. Current regression coverage exercises Pi 1.7.0 and an isolated Pi 1.5.2 compatibility fixture. It does **not** establish the cause of historical Strata cancellations; thresholds and recovery settings are unchanged.
+
 ## Usage resolution (`src/usage.ts`)
 
 `getEffectiveUsage(ctx)` returns `EffectiveUsage | null`:
@@ -109,11 +115,11 @@ Both the custom runner and coordinator compare an attempt-local, deep model snap
 
 Session, epoch, branch lineage, settings and pruning checks remain independent. Before dispatch, pending input and boundary validity also gate the request. After a summary returns, queued input alone must not discard it. A cancellation verdict can carry `freshnessFailure: { check, phase }`; these are bounded labels (`before-dispatch` or `after-summary`), never model values. `/compact-plus status` shows the first failed check and phase. This evidence is session-local, not restored from global telemetry.
 
-Regression coverage: `test/compaction-freshness.test.ts`, `test/compact-run-custom-compaction.test.ts`, `test/compaction-coordinator.test.ts`, and `test/model-refresh-runtime.test.ts`. The last suite registers a real unrelated provider during summarization using the project SDK and installed Pi 1.3.0 when discoverable, with no network or user-state access.
+Regression coverage: `test/compaction-freshness.test.ts`, `test/compact-run-custom-compaction.test.ts`, `test/compaction-coordinator.test.ts`, and `test/model-refresh-runtime.test.ts`. The last suite registers a real unrelated provider during summarization using the project SDK and an explicit Pi 1.5.2 compatibility fixture, with no network or user-state access.
 
 ## Summarization request measurement (`src/summarization-request-budget.ts`)
 
-The API description below is runtime-aware. The detailed native-path and intent-evidence walkthroughs use the **legacy Pi 0.87.1/1.0.1** reserve fractions and prefix serialization. For Pi 1.5.2, use [SDK output allowances and prefix measurement](#sdk-output-allowances-and-prefix-measurement) instead of those legacy fractions and no-prefix-guidance assumptions. Guard, cache and lifecycle rules remain shared.
+The API description below is runtime-aware. The detailed native-path and intent-evidence walkthroughs use the **legacy Pi 0.87.1/1.0.1** reserve fractions and prefix serialization. For Pi 1.7.0, use [SDK output allowances and prefix measurement](#sdk-output-allowances-and-prefix-measurement) instead of those legacy fractions and no-prefix-guidance assumptions. Guard, cache and lifecycle rules remain shared.
 
 `measureSummaryRequestTokens({ messages, model, reserveTokens, reservedOutputTokens, turnPrefix, signal, customInstructions, previousSummary, thinkingLevel })` returns `{ transcriptTokens, reservedOutputTokens, totalTokens }` for the SDK-built request, or `undefined` when it cannot be measured safely. It captures the assembled context and output allowance through an injected stream function that throws before any registry, credential, transport, or network work (tests assert `fetch` is never called). History uses the public `generateSummaryWithUsage()`; `turnPrefix: true` drives the private prefix builder through a prefix-only public `compact()` call. A captured explicit cap, including zero, is authoritative. If the SDK omits the cap, a positive model ceiling supplies the allowance; an omitted cap with no positive ceiling is unmeasurable. The optional legacy `reservedOutputTokens` override is clamped to the positive model ceiling.
 
@@ -213,13 +219,13 @@ Planning takes the longest measured chronological prefix that fits, preserving a
 
 ### Historical thinking and request size
 
-`normalizeCompactionPreparation()` removes assistant `thinking` blocks from copies of both summary slices before hard-mode classification, budget measurement and sending. Older Pi helpers (including the 1.0.1 helper covered by compatibility fixtures) otherwise serialize historical reasoning as plain text, even when the provider omits it from live requests. Visible text, tool calls/results, message order and the kept boundary are preserved; the session transcript is unchanged. Newer helpers, including the locked 1.5.2 SDK, already omit thinking, so this preparation is compatible with either behavior. This is separate from the summary model's own `thinkingLevel` setting.
+`normalizeCompactionPreparation()` removes assistant `thinking` blocks from copies of both summary slices before hard-mode classification, budget measurement and sending. Older Pi helpers (including the 1.0.1 helper covered by compatibility fixtures) otherwise serialize historical reasoning as plain text, even when the provider omits it from live requests. Visible text, tool calls/results, message order and the kept boundary are preserved; the session transcript is unchanged. Newer helpers, including the locked 1.7.0 SDK, already omit thinking, so this preparation is compatible with either behavior. This is separate from the summary model's own `thinkingLevel` setting.
 
 ### SDK output allowances and prefix measurement
 
-For Pi 1.5.2, prefix guidance is included by the native builder and the evidence admission bound is `model.contextWindow - baseline.reservedOutputTokens`, not a legacy reserve fraction. Retention of transcript content, including historical thinking, also depends on the SDK version.
+For Pi 1.7.0, prefix guidance is included by the native builder and the evidence admission bound is `model.contextWindow - baseline.reservedOutputTokens`, not a legacy reserve fraction. Retention of transcript content, including historical thinking, also depends on the SDK version.
 
-The budget includes the captured helper output allowance. Pi 1.5.2 omits an explicit cap and defaults downstream to the positive model ceiling; older helpers expose reserve-derived caps. An absent cap with no positive ceiling is unmeasurable, not zero output. Native split-prefix checks capture the private builder through a prefix-only public `compact()` call, preserving that SDK's prompt, guidance and allowance. Counts remain helper-level estimates before provider reductions/transforms, not provider-tokenizer measurements. Native fallback is measured against the native helper's own payload, not the modified custom preparation. Regression coverage intercepts real-SDK requests without a network call; it does not prove the exact cause of a particular live provider failure.
+The budget includes the captured helper output allowance. Pi 1.7.0 omits an explicit cap and defaults downstream to the positive model ceiling; older helpers expose reserve-derived caps. An absent cap with no positive ceiling is unmeasurable, not zero output. Native split-prefix checks capture the private builder through a prefix-only public `compact()` call, preserving that SDK's prompt, guidance and allowance. Counts remain helper-level estimates before provider reductions/transforms, not provider-tokenizer measurements. Native fallback is measured against the native helper's own payload, not the modified custom preparation. Regression coverage intercepts real-SDK requests without a network call; it does not prove the exact cause of a particular live provider failure.
 
 ### Summary instruction structure
 

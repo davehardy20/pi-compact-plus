@@ -65,7 +65,7 @@ describe("measureSummaryRequestTokens", () => {
 			reserveTokens: 16_384,
 		});
 
-		// Pi 1.5.2 omits the request cap; zero is not a usable default ceiling.
+		// Pi 1.7.0 omits the request cap; zero is not a usable default ceiling.
 		expect(measurement).toBeUndefined();
 		expect(fetchSpy).not.toHaveBeenCalled();
 	});
@@ -108,7 +108,7 @@ describe("measureSummaryRequestTokens", () => {
 			reserveTokens: 16_384,
 		});
 
-		// Pi 1.5.2 omits an explicit cap, so use the configured model ceiling.
+		// Pi 1.7.0 omits an explicit cap, so use the configured model ceiling.
 		expect(measurement?.reservedOutputTokens).toBe(8192);
 	});
 

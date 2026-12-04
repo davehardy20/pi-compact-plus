@@ -59,7 +59,7 @@ const runtimes = [
 			findInstalledPiRuntime("1.0.1"),
 	},
 	{
-		version: "1.5.2",
+		version: "1.7.0",
 		root: dirname(
 			dirname(
 				fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent")),

@@ -743,7 +743,7 @@ export async function runCustomCompaction(
 					})
 				: undefined;
 		const recovery = capturedRecovery
-			? async (rejectedTokens?: number): Promise<CompactionAttemptResult> => {
+			? async (rejectedTokens?: number) => {
 					const attempt = await capturedRecovery(rejectedTokens);
 					return freshnessFailure ? { ...attempt, freshnessFailure } : attempt;
 				}

@@ -5,6 +5,7 @@ import {
 	openSync,
 	readSync,
 	realpathSync,
+	statSync,
 } from "node:fs";
 import { delimiter, dirname, isAbsolute, join, relative } from "node:path";
 
@@ -73,4 +74,35 @@ export function findInstalledPiRuntime(
 		}
 	}
 	return undefined;
+}
+
+/** Explicit fixtures fail closed; optional PATH discovery is only a local convenience. */
+export function resolvePiTestRuntime(
+	version: string,
+	options: { root?: string; required?: boolean; searchPath?: string } = {},
+): string | undefined {
+	const root =
+		options.root ?? findInstalledPiRuntime(version, options.searchPath);
+	if (root === undefined) {
+		if (options.required)
+			throw new Error(`Required Pi ${version} runtime is missing`);
+		return undefined;
+	}
+	try {
+		for (const name of ["pi-coding-agent", "pi-ai", "pi-agent-core"]) {
+			const packageRoot =
+				name === "pi-coding-agent" ? root : join(dirname(root), name);
+			const pkg = manifest(join(packageRoot, "package.json"));
+			if (
+				pkg.name !== `@earendil-works/${name}` ||
+				pkg.version !== version ||
+				!statSync(join(packageRoot, "dist/index.js")).isFile()
+			) {
+				throw new Error("Runtime package mismatch");
+			}
+		}
+		return realpathSync(root);
+	} catch {
+		throw new Error(`Pi ${version} test runtime is incomplete or mismatched`);
+	}
 }

@@ -22,7 +22,7 @@ export interface SummaryRequestMeasurement {
 
 /**
  * Legacy Pi 0.87.1/1.0.1 history allowance; real compatibility fixtures pin this fraction.
- * Measurement captures options instead: Pi 1.5.2 defaults to the model ceiling.
+ * Measurement captures options instead: Pi 1.7.0 defaults to the model ceiling.
  */
 export function piReservedOutputTokens(reserveTokens: number): number {
 	return Math.floor(0.8 * reserveTokens);
@@ -49,7 +49,7 @@ export function clampReservedOutput(
 
 /**
  * Measure Pi's assembled helper request without contacting a provider. An omitted
- * output cap uses the model ceiling (Pi 1.5.2); explicit legacy caps remain authoritative.
+ * output cap uses the model ceiling (Pi 1.7.0); explicit legacy caps remain authoritative.
  * This is a conservative helper-level estimate, not a provider-tokenizer measurement.
  * The public SDK builds the request, then the injected stream function
  * captures the assembled context and throws before any registry, credential,

@@ -62,24 +62,22 @@ If the check does not appear in the picker, let PR #2 run once, then return to t
 The workflow currently runs:
 
 ```bash
-npm ci
+npm ci --no-audit
+npm ci --dry-run --package-lock-only
+npm run lint
 npm run typecheck
 npm test
+npm run build
+node scripts/check-dependency-audit.mjs
 ```
 
-It does **not** run Biome yet.
+CI also installs isolated Pi runtimes and runs the host compatibility boundary suites. See [Testing & Release](openwiki/testing-and-release.md) for the runtime environment variables and full workflow.
 
-## 5. Do not require Biome yet
+## 5. Required Biome checks
 
-Do not add full `biome check .` as a required check yet. The repo still has separate existing hygiene work
-to do before full Biome can be a reliable required gate.
+`npm run lint` runs `biome check src test scripts` and is already required by the Node CI job. Run it locally before opening a PR.
 
-Recommended later cleanup:
-
-1. Add/keep a `biome.json` that ignores generated output such as `dist/`.
-2. Fix existing repo-wide Biome findings.
-3. Add a CI step for Biome.
-4. Then require the Biome check in branch protection.
+Lint failures fail the existing `Typecheck and test` status check; the workflow does not publish a separate Biome check.
 
 ## 6. PR link
 

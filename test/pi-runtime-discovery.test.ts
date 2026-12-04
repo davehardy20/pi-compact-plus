@@ -9,7 +9,10 @@ import {
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { afterEach, expect, it } from "vitest";
-import { findInstalledPiRuntime } from "./fixtures/pi-runtime-discovery.js";
+import {
+	findInstalledPiRuntime,
+	resolvePiTestRuntime,
+} from "./fixtures/pi-runtime-discovery.js";
 
 const directories: string[] = [];
 afterEach(() => {
@@ -95,3 +98,62 @@ it("rejects oversized discovery inputs/manifests", () => {
 	writeFileSync(join(installed.root, "package.json"), " ".repeat(65_537));
 	expect(findInstalledPiRuntime("0.87.1", installed.bin)).toBeUndefined();
 });
+
+function compatibilityFixture() {
+	const installed = installation({ version: "1.5.2" });
+	for (const name of ["pi-coding-agent", "pi-ai", "pi-agent-core"]) {
+		const root = join(installed.root, "..", name);
+		mkdirSync(join(root, "dist"), { recursive: true });
+		writeFileSync(join(root, "dist/index.js"), "// Offline fixture.\n");
+		writeFileSync(
+			join(root, "package.json"),
+			JSON.stringify({
+				name: `@earendil-works/${name}`,
+				version: "1.5.2",
+			}),
+		);
+	}
+	return installed.root;
+}
+
+it("accepts a complete explicit compatibility fixture without PATH discovery", () => {
+	const root = compatibilityFixture();
+	expect(resolvePiTestRuntime("1.5.2", { root, searchPath: "" })).toBe(root);
+});
+
+it("skips only absent optional fixtures and rejects absent required fixtures", () => {
+	expect(resolvePiTestRuntime("1.5.2", { searchPath: "" })).toBeUndefined();
+	expect(() =>
+		resolvePiTestRuntime("1.5.2", { searchPath: "", required: true }),
+	).toThrow("Required Pi 1.5.2 runtime is missing");
+});
+
+it.each([
+	"missing package",
+	"wrong version",
+	"wrong identity",
+	"missing entry point",
+])(
+	"rejects an explicitly configured runtime with %s instead of skipping",
+	(problem) => {
+		const root = compatibilityFixture();
+		const peer = join(root, "../pi-ai");
+		if (problem === "missing package") rmSync(join(peer, "package.json"));
+		else if (problem === "missing entry point")
+			rmSync(join(peer, "dist/index.js"));
+		else
+			writeFileSync(
+				join(peer, "package.json"),
+				JSON.stringify({
+					name:
+						problem === "wrong identity"
+							? "unrelated"
+							: "@earendil-works/pi-ai",
+					version: problem === "wrong version" ? "1.7.0" : "1.5.2",
+				}),
+			);
+		expect(() =>
+			resolvePiTestRuntime("1.5.2", { root, searchPath: "" }),
+		).toThrow("Pi 1.5.2 test runtime is incomplete or mismatched");
+	},
+);

@@ -34,11 +34,12 @@
 | `src/session-evidence.ts` | Extracts objective, blockers, decisions, active files from session messages |
 | `test/` | Vitest test suite (run `npm test` for the current count) |
 | `scripts/` | Build verification, package checks, release scripts |
-| `.github/workflows/pr-checks-node.yml` | CI: typecheck + test |
+| `.github/workflows/pr-checks-node.yml` | CI: lint + typecheck + test + build + audit |
 
 ## Build, test, verify
 
 ```bash
+npm run lint           # Biome formatting and lint checks (required in CI)
 npm run typecheck      # tsc --noEmit
 npm test               # vitest run (all tests)
 npm run build          # tsc -p tsconfig.build.json → dist/
@@ -49,10 +50,10 @@ npm run package:check  # fast package-content sanity check
 **Full local validation before opening a PR:**
 
 ```bash
-npm run typecheck && npm test && npm run build
+npm run lint && npm run verify && node scripts/check-dependency-audit.mjs
 ```
 
-CI runs: `npm ci`, `npm run typecheck`, `npm test`. See [testing-and-release.md](testing-and-release.md).
+CI installs the lockfile with `npm ci --no-audit`, checks lockfile consistency, and requires lint, typecheck, tests, Pi host compatibility, build, and dependency audit. See [testing-and-release.md](testing-and-release.md).
 
 ## User-facing commands
 

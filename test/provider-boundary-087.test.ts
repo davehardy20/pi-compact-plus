@@ -38,7 +38,7 @@ const runtimes = [
 			findInstalledPiRuntime("1.0.1"),
 	},
 	{
-		version: "1.5.2",
+		version: "1.7.0",
 		root: dirname(
 			dirname(
 				fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent")),
@@ -190,9 +190,9 @@ it.for(runtimes)(
 			),
 		).rejects.toBe(marker);
 		expect(outputCaps).toEqual(
-			version === "1.5.2" ? [undefined, undefined] : [13_107, 8192],
+			version === "1.7.0" ? [undefined, undefined] : [13_107, 8192],
 		);
-		expect(guided).toEqual([true, version === "1.5.2"]);
+		expect(guided).toEqual([true, version === "1.7.0"]);
 		const budgeted = await prepareBudgetedCompactionFocus(
 			[budgetSource],
 			budgetPreparation,
