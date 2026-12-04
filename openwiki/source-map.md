@@ -145,7 +145,7 @@
 
 | File | Purpose |
 |---|---|
-| `pr-checks-node.yml` | CI: typecheck + test + build + lockfile check on PRs |
+| `pr-checks-node.yml` | CI: lint + typecheck + test + real-SDK compatibility + build + lockfile check + audit on PRs |
 
 ## Common change tasks — where to start
 

@@ -483,7 +483,7 @@ it.each([
 					currentModel = ctx.model;
 					tokensBefore = event.preparation.tokensBefore;
 					state.selectedMode = "standard";
-					// Pi 1.5.2 manual compaction uses the SDK registry route. Also
+					// Pi 1.7.0 manual compaction uses the SDK registry route. Also
 					// exercise the session route by supplying the stream directly.
 					const offlineEvent = useRegistry ? event : { ...event, streamFn };
 					const retry =
@@ -731,7 +731,7 @@ it.each([
 	},
 );
 
-it("Pi 1.5.2: real SDK tool turn -> safe cut -> streamed summary -> echo -> continuation, with retained redirect", async () => {
+it("Pi 1.7.0: real SDK tool turn -> safe cut -> streamed summary -> echo -> continuation, with retained redirect", async () => {
 	const manifest = JSON.parse(
 		readFileSync(new URL("../package.json", import.meta.url), "utf8"),
 	) as { devDependencies: Record<string, string> };
@@ -740,8 +740,8 @@ it("Pi 1.5.2: real SDK tool turn -> safe cut -> streamed summary -> echo -> cont
 		"@earendil-works/pi-agent-core",
 		"@earendil-works/pi-ai",
 	]) {
-		expect(manifest.devDependencies[pkg], pkg).toBe("1.5.2");
-		expect(installedVersion(pkg), pkg).toBe("1.5.2");
+		expect(manifest.devDependencies[pkg], pkg).toBe("1.7.0");
+		expect(installedVersion(pkg), pkg).toBe("1.7.0");
 	}
 	const session = SessionManager.inMemory();
 	session.appendMessage(user("Investigate the old issue."));

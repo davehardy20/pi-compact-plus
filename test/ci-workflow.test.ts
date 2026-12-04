@@ -127,7 +127,7 @@ describe("PR Node workflow checks", () => {
 		expect(lock.packages["node_modules/@biomejs/biome"].version).toBe("2.5.8");
 	});
 
-	it("uses the expiring scoped audit policy without ignoring failures", () => {
+	it("runs the audit policy without ignoring failures", () => {
 		const auditStep = workflow
 			.split("\n      - name: Dependency audit if lockfile present\n")[1]
 			?.split("\n      - name: ")[0];
@@ -144,6 +144,12 @@ describe("PR Node workflow checks", () => {
 		expect(step).toContain('PI_COMPACT_PLUS_TEST_REQUIRE_RUNTIMES: "1"');
 		expect(step).toContain("test/provider-boundary-087.test.ts");
 		expect(step).toContain("test/agent-session-boundary.test.ts");
+		expect(step).toContain("PI_COMPACT_PLUS_TEST_PI_152_ROOT:");
+		expect(step).toContain("test/pruning-flush-runtime.test.ts");
+		expect(step).toContain("test/model-refresh-runtime.test.ts");
+		for (const pkg of ["pi-coding-agent", "pi-ai", "pi-agent-core"]) {
+			expect(workflow).toContain(`@earendil-works/${pkg}@1.5.2`);
+		}
 	});
 
 	it("requires real provider boundaries for installed and candidate Pi hosts", () => {

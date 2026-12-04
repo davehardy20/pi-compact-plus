@@ -6,7 +6,7 @@
 
 - **Vitest** (`vitest run` for CI, `vitest` for watch mode).
 - **Environment:** Node (`vitest.config.ts`).
-- **Mock strategy:** most suites mock Pi core packages (`@earendil-works/pi-coding-agent`, `@earendil-works/pi-agent-core`, `@earendil-works/pi-ai`) via `vi.mock`. The `@earendil-works/pi-ai` mock exposes `completeSimple` and `streamSimple` for summarizer/compatibility tests. Two suites run against the real Pi SDK, and `test/provider-boundary-087.test.ts` uses `vi.mock` only as a forwarding bridge to the isolated real Pi 0.87.1 helper — see "Real-SDK integration suites" below.
+- **Mock strategy:** most suites mock Pi core packages (`@earendil-works/pi-coding-agent`, `@earendil-works/pi-agent-core`, `@earendil-works/pi-ai`) via `vi.mock`. The `@earendil-works/pi-ai` mock exposes `completeSimple` and `streamSimple` for summarizer/compatibility tests. Several suites run against the real Pi SDK, and `test/provider-boundary-087.test.ts` uses `vi.mock` only as a forwarding bridge to the isolated real Pi 0.87.1 helper — see "Real-SDK integration suites" below.
 
 ## Test commands
 
@@ -33,7 +33,7 @@ npx vitest run test/focus-echo              # All focus-echo tests (by pattern)
 |---|---|---|
 | `test/index.test.ts` | ~139 | Policy, settings, compaction, focus-echo, usage, public API surface |
 | `test/persist.test.ts` | — | Telemetry persistence, trust-root/symlink/ancestor checks, schema versioning |
-| `test/sdk-runtime-regression.test.ts` | — | Real locked Pi 1.5.2 SDK: cut point, routed stream summary, projection, usage, echo, continuation (see below) |
+| `test/sdk-runtime-regression.test.ts` | — | Real locked Pi 1.7.0 SDK: cut point, routed stream summary, projection, usage, echo, continuation (see below) |
 | `test/sdk-session-reload.test.ts` | — | Real Pi JSONL session reload: A→B→A branch reconciliation, metadata-only durability, recovery (see below) |
 | `test/provider-boundary-087.test.ts` | — | Real Pi 0.87.1 runtime/registry/session preparation via `PI_COMPACT_PLUS_TEST_PI_087_ROOT`; skips locally when unset |
 | `test/lifecycle.test.ts` | — | `executeCompaction` lifecycle (onComplete/onError) |
@@ -52,11 +52,13 @@ npx vitest run test/focus-echo              # All focus-echo tests (by pattern)
 
 ### Real-SDK integration suites
 
-Three suites exercise the **real** Pi SDK:
+The following suites exercise the **real** Pi SDK:
 
-- `test/sdk-runtime-regression.test.ts` — Pi **1.5.2** (versions asserted for all three packages), resolved from the lockfile via `import.meta.resolve`, no `vi.mock`. Builds a real in-memory `SessionManager` branch from synthetically appended tool messages, drives `prepareCompaction` (asserting the cut point keeps a redirect user message), routes a local stream into Pi's real compaction helper, then exercises Pi-owned `appendCompaction` + context projection, post-compaction usage (`getEffectiveUsage` must not resurrect stale estimates), focus echo, and a manually appended continuation turn. In that projection fixture, the model stream and extension event delivery are simulated. A separate recovery fixture uses a real `AgentSession.compact()` and the Compact+ coordinator, then reopens the temporary JSONL session. The fixture resolves rotating fake credentials and configured headers through Pi's real `ModelRuntime` and in-memory credential store. It scripts the provider transport for both the manual SDK registry route and the directly supplied session stream, and opts in through the coordinator using resolved settings. The registry fixture also covers a provider rejecting a locally fitting request: recovery sends smaller requests when opted in and skips same-cut native replay either way. A valid reducer produces exactly one checkpoint and writes success telemetry only after Pi saves it. An invalid reducer, abort (including after the draft is ready), or changed leaf leaves the file unchanged without a native replay or telemetry write. A replacement draft with identical summary text cannot report success for the original draft. After a late abort, an ordinary custom retry commits and reports its own success without reusing the discarded recovery marker. Omitting the draft clear leaves the retry's checkpoint intact but suppresses its post-commit telemetry. Neither fixture calls a live provider, and this coverage does not enable production recovery.
-- `test/sdk-session-reload.test.ts` — Pi **1.5.2**, resolved from the lockfile, no `vi.mock`. Creates a real on-disk JSONL session via `SessionManager.create`, persists a tool-prune summary custom entry, reopens with `SessionManager.open`, and verifies metadata-only reconstruction (`fallbackSnippets` null; the original output is absent from the durable pruning metadata entry while remaining in Pi's JSONL tool-result message), recovery-query content bounds, and A→B→A branch reconciliation with short-ref continuity.
-- `test/provider-boundary-087.test.ts` — isolated Pi **0.87.1** / **1.0.1** plus locked **1.5.2**. Old runtimes use `PI_COMPACT_PLUS_TEST_PI_087_ROOT` / `PI_COMPACT_PLUS_TEST_PI_101_ROOT` (CI requires both; optional locally). Its `vi.mock` only forwards to each real helper; the session manager and model registry are also real. Real requests pin the legacy reserve fractions and current model-default allowance, including SDK-specific prefix guidance. Configured incomplete or mismatched runtimes fail rather than skip. Uses a registry-backed local stream; never a remote provider.
+- `test/sdk-runtime-regression.test.ts` — Pi **1.7.0** (versions asserted for all three packages), resolved from the lockfile via `import.meta.resolve`, no `vi.mock`. Builds a real in-memory `SessionManager` branch from synthetically appended tool messages, drives `prepareCompaction` (asserting the cut point keeps a redirect user message), routes a local stream into Pi's real compaction helper, then exercises Pi-owned `appendCompaction` + context projection, post-compaction usage (`getEffectiveUsage` must not resurrect stale estimates), focus echo, and a manually appended continuation turn. In that projection fixture, the model stream and extension event delivery are simulated. A separate recovery fixture uses a real `AgentSession.compact()` and the Compact+ coordinator, then reopens the temporary JSONL session. The fixture resolves rotating fake credentials and configured headers through Pi's real `ModelRuntime` and in-memory credential store. It scripts the provider transport for both the manual SDK registry route and the directly supplied session stream, and opts in through the coordinator using resolved settings. The registry fixture also covers a provider rejecting a locally fitting request: recovery sends smaller requests when opted in and skips same-cut native replay either way. A valid reducer produces exactly one checkpoint and writes success telemetry only after Pi saves it. An invalid reducer, abort (including after the draft is ready), or changed leaf leaves the file unchanged without a native replay or telemetry write. A replacement draft with identical summary text cannot report success for the original draft. After a late abort, an ordinary custom retry commits and reports its own success without reusing the discarded recovery marker. Omitting the draft clear leaves the retry's checkpoint intact but suppresses its post-commit telemetry. Neither fixture calls a live provider, and this coverage does not enable production recovery.
+- `test/sdk-session-reload.test.ts` — Pi **1.7.0**, resolved from the lockfile, no `vi.mock`. Creates a real on-disk JSONL session via `SessionManager.create`, persists a tool-prune summary custom entry, reopens with `SessionManager.open`, and verifies metadata-only reconstruction (`fallbackSnippets` null; the original output is absent from the durable pruning metadata entry while remaining in Pi's JSONL tool-result message), recovery-query content bounds, and A→B→A branch reconciliation with short-ref continuity.
+- `test/provider-boundary-087.test.ts` — isolated Pi **0.87.1** / **1.0.1** plus locked **1.7.0**. Old runtimes use `PI_COMPACT_PLUS_TEST_PI_087_ROOT` / `PI_COMPACT_PLUS_TEST_PI_101_ROOT` (CI requires both; optional locally). Its `vi.mock` only forwards to each real helper; the session manager and model registry are also real. Real requests pin the legacy reserve fractions and current model-default allowance, including SDK-specific prefix guidance. Configured incomplete or mismatched runtimes fail rather than skip. Uses a registry-backed local stream; never a remote provider.
+
+- `test/pruning-flush-runtime.test.ts` — locked Pi **1.7.0** and an isolated **1.5.2** compatibility fixture (`PI_COMPACT_PLUS_TEST_PI_152_ROOT`; required in CI, optional locally). Real offline tool turns prove delayed/failed final-message pruning finishes before settlement and still allows normal compaction. Overlapping manual flushes drop the old candidate, including when a second manual request is a no-op or a new run resets flags. Earlier/later settled input and a blocked input hook must not compact the old candidate while input is hidden; a newer run settling after pruning completes remains eligible. Checks one tool-result entry, expected persisted compaction counts, and zero network calls without loading user telemetry. `test/events-pruning-flush.test.ts` covers duplicate settlement, lifecycle transitions, equivalent model refresh, no retained readiness waiter, and eligibility of a genuinely newer final turn. Pre-parking prototype snapshots remain local under `agent/state/pl-0a8e/rejected-retry/`; these are historical failing evidence, not active recovery behavior or evidence of an SDK-owned recovery handoff.
 
 The README's **"Runtime regression matrix (F1–F11)"** section is the canonical map from each regression class (F1 unsafe compaction, F2 summary provenance, … F11 ancestor-symlink telemetry) to the test files covering it.
 
@@ -85,7 +87,7 @@ npm run typecheck      # tsc --noEmit (no output)
 - `tsconfig.json`: target ES2022, module NodeNext, strict mode, includes `src/` and `test/`.
 - `tsconfig.build.json`: builds to `dist/`, excludes tests.
 
-**Biome:** `biome.json` configured for formatting/linting. Run manually with `npx biome check src test scripts`. Not yet a required CI gate (see `cheatsheet.md`).
+**Biome:** `npm run lint` runs `biome check src test scripts` using `biome.json`. Formatting and lint checks are required in CI; run them before opening a PR.
 
 ## CI workflow (`.github/workflows/pr-checks-node.yml`)
 
@@ -96,12 +98,13 @@ npm run typecheck      # tsc --noEmit (no output)
 2. Detect repository capabilities (package.json, lockfile, scripts).
 3. Install: `npm ci --no-audit` — installs exactly the committed `package-lock.json`; `npm ci` fails closed on manifest/lockfile drift.
 4. Lockfile consistency check: `npm ci --dry-run --package-lock-only` — fails if lockfile is out of sync.
-5. Typecheck: `npm run typecheck` (if `typecheck` script or `tsconfig.json` exists).
-6. Test: `npm test` (if `test` script or vitest config exists).
-7. Pi 0.87 provider boundary (if tests exist): installs an isolated `@earendil-works/pi-coding-agent@0.87.1` into `$RUNNER_TEMP/pi-087` (`npm install --prefix`, `--ignore-scripts`, no audit/fund) and runs `npx --no-install vitest run test/provider-boundary-087.test.ts` with `PI_COMPACT_PLUS_TEST_PI_087_ROOT` pointing at it. The test asserts the exact 0.87.1 versions of the coding-agent package and its nested `pi-agent-core`/`pi-ai` packages; a configured-but-incomplete runtime **fails** rather than skipping. Locally the test skips when `PI_COMPACT_PLUS_TEST_PI_087_ROOT` is unset — there is no host-global fallback path.
-8. Build: `npm run build` (if `build` script exists).
-9. Audit: `node scripts/check-dependency-audit.mjs` (if lockfile exists; failures block CI). It runs `npm audit --json --audit-level=high --package-lock-only` including production, development, optional and peer dependencies. The expired Picomatch exception has been removed: every high/critical finding, malformed report and audit execution error blocks CI. A clean report is independent of the calendar. The locked development tree uses Cross-spawn 7.1.2 and Minimatch 11.0.10 overrides to replace exact upstream pins, plus ws 8.23.1; Pi remains at 1.5.2. Overrides in this checkout do not upgrade a user's separate Pi host installation. Moderate findings remain visible in the audit output.
-10. Secret scan: `gitleaks/gitleaks-action@v2` (`continue-on-error`).
+5. Lint: `npm run lint` — required because this repository defines the lint script and Biome configuration.
+6. Typecheck: `npm run typecheck` (if `typecheck` script or `tsconfig.json` exists).
+7. Test: `npm test` (if `test` script or Vitest config exists).
+8. Pi host compatibility (if tests exist): installs isolated Pi **0.87.1** and **1.0.1** runtimes plus **1.5.2** into `$RUNNER_TEMP/pi-087`, `$RUNNER_TEMP/pi-101` and `$RUNNER_TEMP/pi-152` (`npm install --prefix`, `--ignore-scripts`, no audit/fund). Runs `npx --no-install vitest run test/provider-boundary-087.test.ts test/agent-session-boundary.test.ts test/pruning-flush-runtime.test.ts test/model-refresh-runtime.test.ts` with all three runtime-root variables and `PI_COMPACT_PLUS_TEST_REQUIRE_RUNTIMES=1`. Missing, incomplete or mismatched configured runtimes fail; locally the old-runtime cases skip when their root variables are unset. The 1.5.2 fixture uses `PI_COMPACT_PLUS_TEST_PI_152_ROOT` and validates the coding-agent, AI and agent-core package versions and entry points before running; a configured incomplete or mismatched fixture fails instead of skipping.
+9. Build: `npm run build` (if `build` script exists).
+10. Audit: `node scripts/check-dependency-audit.mjs` (if lockfile exists; failures block CI). It runs `npm audit --json --audit-level=high --package-lock-only` including production, development, optional and peer dependencies. The expired Picomatch exception has been removed: every high/critical finding, malformed report and audit execution error blocks CI. A clean report is independent of the calendar. The locked development tree uses Cross-spawn 7.1.2, Minimatch 11.0.10 and qs 6.17.1 overrides to replace exact upstream pins, plus ws 8.23.1; Pi is pinned to 1.7.0. Overrides in this checkout do not upgrade a user's separate Pi host installation. Moderate findings remain visible in the audit output.
+11. Secret scan: `gitleaks/gitleaks-action@v2` (`continue-on-error`).
 
 **Required status check name:** `Typecheck and test` (or `CI / Typecheck and test`).
 
@@ -112,10 +115,10 @@ npm run typecheck      # tsc --noEmit (no output)
 Full local verification before opening a PR:
 
 ```bash
-npm run verify
+npm run lint && npm run verify && node scripts/check-dependency-audit.mjs
 ```
 
-Runs:
+`verify` runs the following checks; lint and dependency audit are separate commands above:
 1. `npm run typecheck`
 2. `npm test`
 3. `npm run build`
@@ -185,7 +188,7 @@ After installing from a local checkout or package update, run `/compact-plus-sta
 
 ## Dev/release playbook (from README)
 
-1. Keep local validation green: `npm run typecheck && npm test && npm run build`.
+1. Keep local validation green: `npm run lint && npm run verify && node scripts/check-dependency-audit.mjs`.
 2. Run `/compact-plus-status` after installing from a local checkout or package update.
 3. To pick up a newer published package commit: `pi update --extensions` or reinstall, then `/reload`. `/reload` alone does not fetch package updates.
 4. Before release: `npm run package:check` then `npm run release:check`.
@@ -196,5 +199,5 @@ After installing from a local checkout or package update, run `/compact-plus-sta
 - **Always run the full test suite** before opening a PR: `npm test`.
 - **Run typecheck** even if tests pass: `npm run typecheck`.
 - **Check lockfile sync** if you changed `package.json`: `npm install` and commit the lockfile.
-- **Do not add `biome check` as a required CI gate** until existing repo-wide Biome findings are fixed (see `cheatsheet.md`).
+- **Run lint** before opening a PR: `npm run lint` is already a required CI step.
 - **Test fixtures are load-bearing.** Focus-echo goldens and characterization tests lock in pre-refactor behavior. Changing source that affects their output requires updating fixtures with documented rationale.

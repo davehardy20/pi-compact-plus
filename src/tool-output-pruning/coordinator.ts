@@ -134,6 +134,7 @@ export class ToolOutputPruningCoordinator {
 	private readonly state: ToolOutputPruningState;
 	private readonly getSettings: () => ToolOutputPruningSettings;
 	private readonly now: () => number;
+	private readonly activeFlushes = new Set<Promise<unknown>>();
 
 	constructor(deps: ToolOutputPruningCoordinatorDependencies) {
 		this.state = deps.state;
@@ -201,7 +202,22 @@ export class ToolOutputPruningCoordinator {
 	}
 
 	hasPendingFlush(): boolean {
-		return this.state.hasPending();
+		// A new run resets pending flags, not an already-running provider call.
+		return this.activeFlushes.size > 0 || this.state.hasPending();
+	}
+
+	/** Observe existing work only; never start a flush or poll for another one. */
+	waitForPendingFlush(): Promise<unknown> | undefined {
+		if (this.activeFlushes.size === 0) return undefined;
+		return Promise.allSettled([...this.activeFlushes]);
+	}
+
+	private trackFlush<T>(flush: Promise<T>): Promise<T> {
+		this.activeFlushes.add(flush);
+		const settled = () => this.activeFlushes.delete(flush);
+		// Observe failures without changing the result returned to the caller.
+		void flush.then(settled, settled);
+		return flush;
 	}
 
 	async onMessageEnd(
@@ -218,12 +234,14 @@ export class ToolOutputPruningCoordinator {
 			return null;
 		}
 
-		return flushPendingBatches(
-			this.state,
-			settings,
-			ctx,
-			currentPruningMessageEntries(ctx as BranchProviderContext),
-			this.guardedAppendEntry(ctx as BranchProviderContext, pi, settings),
+		return this.trackFlush(
+			flushPendingBatches(
+				this.state,
+				settings,
+				ctx,
+				currentPruningMessageEntries(ctx as BranchProviderContext),
+				this.guardedAppendEntry(ctx as BranchProviderContext, pi, settings),
+			),
 		);
 	}
 
@@ -344,13 +362,15 @@ export class ToolOutputPruningCoordinator {
 	): Promise<FlushResult & { message: string }> {
 		const branchCtx = ctx as BranchProviderContext;
 		const settings = this.getSettings();
-		return manualFlushPendingBatches({
-			state: this.state,
-			settings,
-			ctx,
-			branchEntries: currentPruningMessageEntries(branchCtx),
-			pi: this.guardedAppendEntry(branchCtx, pi, settings),
-		});
+		return this.trackFlush(
+			manualFlushPendingBatches({
+				state: this.state,
+				settings,
+				ctx,
+				branchEntries: currentPruningMessageEntries(branchCtx),
+				pi: this.guardedAppendEntry(branchCtx, pi, settings),
+			}),
+		);
 	}
 
 	query(

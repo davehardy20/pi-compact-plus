@@ -451,6 +451,7 @@ Dev/release playbook:
 1. Keep local validation green before opening a PR:
 
    ```bash
+   npm run lint
    npm run typecheck
    npm test
    npm run build
@@ -501,7 +502,7 @@ trees land in `reports/` and `.stryker-tmp/`, both gitignored.
 
 ### Runtime regression matrix (F1–F11)
 
-The lockfile and `npm ci` supply **Pi 1.5.2** coding-agent, agent-core, and AI
+The lockfile and `npm ci` supply **Pi 1.7.0** coding-agent, agent-core, and AI
 packages for the main suite. CI provisions isolated **Pi 0.87.1** and **Pi 1.0.1**
 provider-boundary trees and requires both. Tests assert all three package
 versions and fail on a configured but incomplete or mismatched tree. This is a
@@ -511,16 +512,19 @@ upgraded.
 The earlier transitive-advisory slice updated locked `esbuild`, `nanoid`, and
 `postcss`, and the 0.84.x intermediate slices resolved Pi 0.83.0's bundled
 `brace-expansion` and `undici` advisories. The current dependency update pins
-Pi 1.5.2 (`undici` 8.12.3) and Vite 7.3.8. Vitest and coverage remain pinned
-together at 4.1.11.
-CI continues to reject high-severity audit findings; remaining moderate findings
-are not treated as a clean audit.
+Pi 1.7.0 (`undici` 8.12.4) and Vite 7.3.8. Vitest and coverage remain pinned
+together at 4.1.12. The lockfile also refreshes `fast-uri` to 3.1.9 and
+overrides the exact upstream `qs` pin with 6.17.1. Cross-spawn 7.1.2 and
+Minimatch 11.0.10 overrides from #96 remain in place.
+CI rejects every high/critical audit finding and audit execution error, with no
+expired Picomatch exception. Run `npm audit --package-lock-only` to inspect all
+severities.
 
 Custom summaries preserve complete fitting projected intent, including
 unrecognized redirects. Budgeting captures the SDK's actual normalized,
 hard-pruned request locally before credentials or provider work, including
 native system text, wrappers, memory, guidance, and bounded output allowance.
-Pi 1.5.2 omits a helper-level output cap, so the estimate uses its positive
+Pi 1.7.0 omits a helper-level output cap, so the estimate uses its positive
 model ceiling; older helpers expose explicit reserve-derived caps. Provider
 reductions/transforms occur later. Split-prefix checks capture the actual native
 builder rather than approximating its prompt or output policy.

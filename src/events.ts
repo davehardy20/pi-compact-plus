@@ -32,7 +32,15 @@ export function registerCompactPlusEventHandlers(
 		waitForTelemetryPersistence,
 	}: CompactPlusEventRegistryOptions,
 ): void {
+	const invalidateAutoCandidate = () => {
+		state.pendingAutoCompactTurnIndex = null;
+	};
+
+	pi.on("session_before_switch", invalidateAutoCandidate);
+	pi.on("session_before_fork", invalidateAutoCandidate);
+
 	pi.on("session_start", async (_event, ctx) => {
+		invalidateAutoCandidate();
 		// Fence old compaction callbacks before the first await; a callback can
 		// otherwise queue a late save during the drain/load window.
 		state.invalidateCompactionCallbacks();
@@ -76,6 +84,7 @@ export function registerCompactPlusEventHandlers(
 	});
 
 	pi.on("agent_start", async (_event, _ctx) => {
+		invalidateAutoCandidate();
 		// Pi restarts turnIndex at zero for every run. Scope the same-turn
 		// suppression to this run, not the entire session.
 		state.lastCompactTurnIndex = -1;
@@ -91,10 +100,12 @@ export function registerCompactPlusEventHandlers(
 	};
 
 	pi.on("turn_start", async (_event, ctx) => {
+		invalidateAutoCandidate();
 		await confirmBoundary(ctx);
 	});
 
 	pi.on("turn_end", async (event, ctx) => {
+		invalidateAutoCandidate();
 		toolOutputPruning.onTurnEnd({
 			message: event.message,
 			toolResults: event.toolResults as AgentMessage[],
@@ -127,23 +138,27 @@ export function registerCompactPlusEventHandlers(
 		const turnIndex = state.pendingAutoCompactTurnIndex;
 		state.pendingAutoCompactTurnIndex = null;
 		if (turnIndex === null || !ctx.isIdle() || ctx.hasPendingMessages()) return;
+		// Pending manual pruning cannot safely hand this candidate back to the
+		// current SDK. Drop it instead of retaining context or retrying outside
+		// settlement; hidden input admission can supersede public idle checks.
 		if (toolOutputPruning.hasPendingFlush()) return;
 		await compactionCoordinator.maybeAutoCompact(ctx, "turn_end", turnIndex);
 	});
 
 	pi.on("session_before_compact", async (event, ctx) => {
-		await confirmBoundary(ctx);
 		// A manual or native compaction supersedes any queued auto candidate.
-		state.pendingAutoCompactTurnIndex = null;
+		invalidateAutoCandidate();
+		await confirmBoundary(ctx);
 		return compactionCoordinator.onSessionBeforeCompact(event, ctx);
 	});
 
 	pi.on("session_compact", async (event, ctx) => {
-		state.pendingAutoCompactTurnIndex = null;
+		invalidateAutoCandidate();
 		await compactionCoordinator.onSessionCompact(event, ctx);
 	});
 
 	pi.on("session_before_tree", async (event, _ctx) => {
+		invalidateAutoCandidate();
 		const branchView = createSessionBranchView(
 			event.preparation.entriesToSummarize,
 		);
@@ -159,10 +174,12 @@ export function registerCompactPlusEventHandlers(
 	});
 
 	pi.on("session_tree", async (_event, ctx) => {
+		invalidateAutoCandidate();
 		toolOutputPruning.onSessionTree(ctx);
 	});
 
 	pi.on("session_shutdown", async (_event, _ctx) => {
+		invalidateAutoCandidate();
 		state.invalidateCompactionCallbacks();
 		await waitForTelemetryPersistence?.();
 		toolOutputPruning.onSessionShutdown();

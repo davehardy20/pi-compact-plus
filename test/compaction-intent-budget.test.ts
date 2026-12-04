@@ -223,7 +223,7 @@ function runNativeCompact(
 // applied in the private generateTurnPrefixSummary, and compact() issues the history request
 // before the turn-prefix request in its split-turn branch.
 //
-// Pinned against the resolved devDependency (Pi 1.5.2). The 0.87.1 host compatibility boundary
+// Pinned against the resolved devDependency (Pi 1.7.0). The 0.87.1 host compatibility boundary
 // is covered separately in test/provider-boundary-087.test.ts.
 const TURN_PREFIX_PROMPT_TAIL =
 	"Only summarize information explicitly present above. Do not infer or recreate later messages.";
@@ -303,7 +303,7 @@ describe("native summarization request pins", () => {
 		// confusable without proving the classification resists it in the real request.
 		expect(historyPrompt.includes("# Conversation")).toBe(true);
 		expect(historyPrompt.includes(TURN_PREFIX_PROMPT_TAIL)).toBe(true);
-		// Pi 1.5.2 leaves both caps unspecified; provider options default to the model ceiling.
+		// Pi 1.7.0 leaves both caps unspecified; provider options default to the model ceiling.
 		expect(requests.map((request) => request.maxTokens)).toEqual([
 			undefined,
 			undefined,

@@ -13,12 +13,15 @@ import { expect, it, vi } from "vitest";
 import { CompactionCoordinator } from "../src/compaction-coordinator.js";
 import { DEFAULT_COMPACT_PLUS_THRESHOLD_SETTINGS } from "../src/settings.js";
 import { CompactionState } from "../src/state.js";
-import { findInstalledPiRuntime } from "./fixtures/pi-runtime-discovery.js";
+import { resolvePiTestRuntime } from "./fixtures/pi-runtime-discovery.js";
 import { VALID_STRUCTURED_SUMMARY } from "./fixtures/structured-summary.js";
 
-const installedRoot = findInstalledPiRuntime("1.3.0");
+const installedRoot = resolvePiTestRuntime("1.5.2", {
+	root: process.env.PI_COMPACT_PLUS_TEST_PI_152_ROOT,
+	required: process.env.PI_COMPACT_PLUS_TEST_REQUIRE_RUNTIMES === "1",
+});
 
-it.for(["project", "installed 1.3.0"])(
+it.for(["project", "compatibility 1.5.2"])(
 	"%s SDK: unrelated provider registration preserves a paid summary",
 	async (version, test) => {
 		if (version !== "project" && !installedRoot) {
