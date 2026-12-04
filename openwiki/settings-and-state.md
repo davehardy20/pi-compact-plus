@@ -140,6 +140,8 @@ Single mutable state container for all compaction and pruning state. See [archit
 
 **Verdict field:** `lastVerdict: CompactionVerdict | null` (`src/compaction-verdict.ts`) is the typed outcome of the newest compaction decision made in the session, and it is the only session-side record of that decision: status output and the telemetry snapshot both read it. `lastVerdict` is **not** persisted: `reset()` and `resetOnModelChange()` clear it, and a restored session rebuilds it from the persisted `lastFallbackReason`, which is itself written from `lastVerdict?.reason`. See [compaction.md](compaction.md#compaction-verdict-srccompaction-verdictts).
 
+**Summarization diagnostic:** `summarizationKeyFailures` counts exceptions while constructing overflow-verdict keys. It saturates at `Number.MAX_SAFE_INTEGER`, resets on a full session reset, and is not persisted. `/compact-plus status` shows the count only when nonzero. It is separate from telemetry load/save warnings and never stores exception text or caller payloads.
+
 **Guard helpers:**
 - `isOnCooldown(cooldownMs)`: `Date.now() - lastCompactTime < cooldownMs`
 - `isRegrowthBelowThreshold(tokens, regrowthTokens)`: `lastCompactTokens > 0 && currentTokens - lastCompactTokens < regrowthTokens`

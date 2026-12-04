@@ -101,8 +101,9 @@ type OverflowVerdict = {
 const STRUCTURAL_NODE_BUDGET = 10_000;
 /** Cap on nesting depth per tool-call payload. Deep nesting is bounded by the stack
  * before it is bounded by the node budget, so depth is capped separately and reported
- * the same way: deeper than this the payload is unmeasurable, not measured as smaller. */
-const STRUCTURAL_DEPTH_BUDGET = 512;
+ * the same way: deeper than this the payload is unmeasurable, not measured as smaller.
+ * @internal Exported so regression fixtures pin the actual traversal cutoff. */
+export const STRUCTURAL_DEPTH_BUDGET = 512;
 /**
  * How far under the model window provider-reported usage must sit before an
  * over-window estimate stops being sufficient authority to decline compaction. Named
@@ -557,7 +558,12 @@ export class CompactionCoordinator {
 		} catch {
 			// Key building walks caller-shaped payload. A getter that throws, or a
 			// prototype that makes Object.entries fail, must not turn a guard pass into
-			// an unhandled error in a Pi event handler.
+			// an unhandled error in a Pi event handler. Retain only a bounded count,
+			// not caller-controlled exception text, and keep measuring without a key.
+			this.state.summarizationKeyFailures = Math.min(
+				Number.MAX_SAFE_INTEGER,
+				this.state.summarizationKeyFailures + 1,
+			);
 			return null;
 		}
 	}

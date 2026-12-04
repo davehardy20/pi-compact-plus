@@ -30,6 +30,8 @@
 |---|---|---|
 | `compaction-coordinator.ts` | Manual/auto compaction orchestration; guard cascade; telemetry | New auto-compaction guards; telemetry fields; trigger logic |
 | `lifecycle.ts` | `executeCompaction` — unified lifecycle for manual+auto | onComplete/onError behavior; continuation prompt |
+| `boundary-preparation.ts` | Build a native turn-boundary draft from Pi's authoritative projection/cut policy | Retained IDs; projected memory; system-state ownership |
+| `session-projection.ts` | Read Pi's active projected messages | Context edits; empty projections; retained intent |
 | `compact.ts` | Custom summary generation, classification, normalization | Summary schema; normalization limits; validation |
 | `compatibility.ts` | Runtime feature detection; streamSimple shim; fallback paths | Pi API changes; thinking level; streamFn resolution |
 | `policy.ts` | Threshold/band math; checkpoint data | New threshold modes; band text; checkpoint schema |
@@ -105,7 +107,8 @@
 |---|---|---|
 | `index.test.ts` | ~139 | `src/index.ts`, `policy.ts`, `settings.ts`, `focus-echo/*`, `prompts.ts`, `usage.ts` |
 | `persist.test.ts` | — | `src/persist.ts`, `src/telemetry-validation.ts` (via public API) |
-| `sdk-runtime-regression.test.ts` | — | Real Pi 0.87.1 SDK (`compaction-coordinator.ts`, `events.ts`, `usage.ts`, `focus-echo/*`) |
+| `agent-session-boundary.test.ts` | — | Real Pi tool-turn transaction, projected system snapshot, commit/confirmation order |
+| `sdk-runtime-regression.test.ts` | — | Real locked Pi 1.7.0 SDK (`compaction-coordinator.ts`, `events.ts`, `usage.ts`, `focus-echo/*`) |
 | `sdk-session-reload.test.ts` | — | `tool-output-pruning/coordinator.ts`, `metadata.ts`, `state.ts` via real Pi JSONL reload |
 | `lifecycle.test.ts` | — | `src/lifecycle.ts` |
 | `classify-extract.test.ts` | — | `src/classify.ts`, `src/session-evidence.ts` |

@@ -38,6 +38,8 @@ export class CompactionState {
 	lastIssuedCompactionInstructions: string | null = null;
 	lastInjectedEcho: string | null = null;
 	telemetryPersistenceIssues: TelemetryPersistenceIssue[] = [];
+	/** Session-only diagnostic: no exception text or payload is retained. */
+	summarizationKeyFailures = 0;
 	private compactionEpoch = 0;
 	echoInjected = false;
 	toolOutputPruning = new ToolOutputPruningState();
@@ -71,6 +73,7 @@ export class CompactionState {
 		this.lastOverflowReportedEpoch = null;
 		this.lastInjectedEcho = null;
 		this.telemetryPersistenceIssues = [];
+		this.summarizationKeyFailures = 0;
 		this.echoInjected = false;
 		this.toolOutputPruning.reset();
 	}

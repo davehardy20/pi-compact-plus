@@ -122,7 +122,9 @@ describe("PR Node workflow checks", () => {
 		expect(biome.$schema).toBe(
 			"./node_modules/@biomejs/biome/configuration_schema.json",
 		);
-		expect(manifest.scripts.lint).toBe("biome check src test scripts");
+		expect(manifest.scripts.lint).toBe(
+			"biome check src test scripts openwiki/.last-update.json",
+		);
 		expect(manifest.devDependencies["@biomejs/biome"]).toBe("2.5.8");
 		expect(lock.packages["node_modules/@biomejs/biome"].version).toBe("2.5.8");
 	});

@@ -29,7 +29,7 @@
 	],
 	"scripts": {
 		"build": "tsc -p tsconfig.build.json",
-		"lint": "biome check src test scripts",
+		"lint": "biome check src test scripts openwiki/.last-update.json",
 		"test": "vitest run",
 		"test:coverage": "vitest run --coverage.enabled --coverage.provider=v8 --coverage.reporter=json --coverage.reportsDirectory=coverage",
 		"test:watch": "vitest",
