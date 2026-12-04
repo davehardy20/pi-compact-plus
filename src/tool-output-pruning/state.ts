@@ -20,6 +20,7 @@ export class ToolOutputPruningState {
 	finalizedRecords: ToolOutputRecord[] = [];
 	isFlushing = false;
 	private flushGeneration = 0;
+	private flushController = new AbortController();
 	lastSummaryStatus: "ok" | "error" | null = null;
 	lastSummaryTime: number | null = null;
 	lastPrunedCount = 0;
@@ -34,8 +35,7 @@ export class ToolOutputPruningState {
 
 	/** Reset all state to initial values. */
 	reset(): void {
-		this.pendingBatches = [];
-		this.pendingRecords = [];
+		this.resetPending();
 		this.finalizedRecords = [];
 		this.isFlushing = false;
 		this.lastSummaryStatus = null;
@@ -53,6 +53,8 @@ export class ToolOutputPruningState {
 
 	/** Reset only pending captures (e.g. at agent_start). */
 	resetPending(): void {
+		this.flushGeneration++;
+		this.flushController.abort();
 		this.pendingBatches = [];
 		this.pendingRecords = [];
 		this.isFlushing = false;
@@ -110,16 +112,26 @@ export class ToolOutputPruningState {
 		return this.flushGeneration;
 	}
 
+	get currentFlushSignal(): AbortSignal {
+		return this.flushController.signal;
+	}
+
+	isCurrentFlush(generation: number): boolean {
+		return this.isFlushing && generation === this.flushGeneration;
+	}
+
 	/** Begin a flush if one is not already running and pending work exists. */
 	beginFlush(): boolean {
 		if (this.isFlushing || !this.hasPending()) return false;
 		this.flushGeneration++;
+		this.flushController = new AbortController();
 		this.isFlushing = true;
 		return true;
 	}
 
 	/** End the current flush guard. Safe to call from finally blocks. */
-	endFlush(): void {
+	endFlush(generation = this.flushGeneration): void {
+		if (generation !== this.flushGeneration) return;
 		this.isFlushing = false;
 	}
 

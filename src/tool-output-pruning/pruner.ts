@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import {
 	cloneWithSingleTextBlock,
@@ -106,13 +107,13 @@ export function applyToolOutputPruning(
 	if (safeRecords.length === 0) return undefined;
 
 	const recordByExactMessage = new Map<AgentMessage, ToolOutputRecord>();
-	const recordsByFallbackKey = new Map<string, ToolOutputRecord[]>();
+	const recordsByFallbackKey = new Map<string, typeof safeRecords>();
 	for (const item of safeRecords) {
 		recordByExactMessage.set(item.entry.message, item.record);
 		const key = recordFallbackKey(item.record);
 		recordsByFallbackKey.set(key, [
 			...(recordsByFallbackKey.get(key) ?? []),
-			item.record,
+			item,
 		]);
 	}
 
@@ -131,8 +132,16 @@ export function applyToolOutputPruning(
 			const key = contextFallbackKey(message);
 			if (key && contextKeyCounts.get(key) === 1) {
 				const fallbackRecords = recordsByFallbackKey.get(key) ?? [];
-				if (fallbackRecords.length === 1) {
-					record = fallbackRecords[0];
+				if (
+					fallbackRecords.length === 1 &&
+					message.role === "toolResult" &&
+					fallbackRecords[0].entry.message.role === "toolResult" &&
+					isDeepStrictEqual(
+						fallbackRecords[0].entry.message.content,
+						message.content,
+					)
+				) {
+					record = fallbackRecords[0].record;
 				}
 			}
 		}

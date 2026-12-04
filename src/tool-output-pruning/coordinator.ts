@@ -7,6 +7,7 @@ import {
 	type SessionBranchEntryLike,
 } from "../session-branch-view.js";
 import { TOOL_PRUNE_SUMMARY_CUSTOM_TYPE } from "../types.js";
+import { currentPruningMessageEntries } from "./branch-outputs.js";
 import type { CaptureBatchResult } from "./capture.js";
 import {
 	buildPruningStatusDetail,
@@ -217,12 +218,11 @@ export class ToolOutputPruningCoordinator {
 			return null;
 		}
 
-		const view = createCurrentSessionBranchView(ctx as BranchProviderContext);
 		return flushPendingBatches(
 			this.state,
 			settings,
 			ctx,
-			view.messageEntries(),
+			currentPruningMessageEntries(ctx as BranchProviderContext),
 			this.guardedAppendEntry(ctx as BranchProviderContext, pi, settings),
 		);
 	}
@@ -323,10 +323,9 @@ export class ToolOutputPruningCoordinator {
 		messages: AgentMessage[],
 		ctx: BranchProviderContext,
 	): ApplyPruningResult | undefined {
-		const view = createCurrentSessionBranchView(ctx);
 		return applyToolOutputPruning(
 			messages,
-			view.messageEntries(),
+			currentPruningMessageEntries(ctx),
 			this.state,
 			this.getSettings(),
 		);
@@ -344,13 +343,12 @@ export class ToolOutputPruningCoordinator {
 		pi: AppendEntryPort,
 	): Promise<FlushResult & { message: string }> {
 		const branchCtx = ctx as BranchProviderContext;
-		const view = createCurrentSessionBranchView(branchCtx);
 		const settings = this.getSettings();
 		return manualFlushPendingBatches({
 			state: this.state,
 			settings,
 			ctx,
-			branchEntries: view.messageEntries(),
+			branchEntries: currentPruningMessageEntries(branchCtx),
 			pi: this.guardedAppendEntry(branchCtx, pi, settings),
 		});
 	}
@@ -366,7 +364,11 @@ export class ToolOutputPruningCoordinator {
 			);
 		}
 
-		const view = createCurrentSessionBranchView(ctx);
-		return queryToolOutput(params, this.state, settings, view.messageEntries());
+		return queryToolOutput(
+			params,
+			this.state,
+			settings,
+			currentPruningMessageEntries(ctx),
+		);
 	}
 }

@@ -120,7 +120,7 @@ Additionally, any tool name starting with `compact_plus` is excluded via `isComp
 
 1. **Resolve model**: `resolveSummarizerModel()` — `"default"` uses `ctx.model`; `"provider/model-id"` looks up in model registry; falls back to `ctx.model` with warning if unavailable.
 2. **Build LLM call**: System prompt (`SUMMARIZER_SYSTEM_PROMPT`) + user prompt (`SUMMARIZER_USER_PROMPT_PREFIX`) with JSON schema and markdown fallback instructions.
-3. **Call `completeSimple`**: Dynamically imports from `@earendil-works/pi-ai` or `@earendil-works/pi-ai/compat` (cached after first load).
+3. **Provider routing** (`summarizer-provider.ts`): prefer the registry `streamSimple` route so Pi owns request-time auth, endpoint overrides and request transforms. Legacy hosts without that route use `completeSimple` with resolved API key, headers, base URL and environment. Context cancellation and flush-reset cancellation are combined; aborted work is checked before dispatch and after awaits.
 4. **Thinking level**: Configured via `toolOutputSummarizerThinking` (default `"low"`). Values: `default`, `off`, `minimal`, `low`, `medium`, `high`, `xhigh`.
 5. **Parse response**: `structuredSummaryResponseParser` tries JSON first, falls back to markdown heading parsing.
 
@@ -164,7 +164,9 @@ V1 flushes only from safe agent-message boundaries:
 9. Reset pending.
 10. `endFlush()` in finally block.
 
-**Rollback:** On any failure after `beginFlush()`, finalized records are restored to the pre-flush snapshot.
+**Ownership and cancellation:** Each flush captures its generation and an abort signal. Pending/full resets advance that generation and abort its signal. A superseded flush cannot index, append, roll back, clear new pending work or release a newer flush guard. Success and failure remove only the batches captured by that flush.
+
+**Rollback:** On failure while the flush still owns its generation, finalized records are restored to the pre-flush snapshot.
 
 ## Pruner (`src/tool-output-pruning/pruner.ts`)
 
@@ -172,7 +174,7 @@ V1 flushes only from safe agent-message boundaries:
 
 1. Guard: pruning enabled, else return `undefined`.
 2. Reconcile finalized records against current branch — only stub records whose `entryId` is present.
-3. Match each record to branch entry via `recordMatchesBranchEntry()` (exact identity) or fallback by unique `toolCallId`/`toolName` key.
+3. Match each record to branch entry via `recordMatchesBranchEntry()` (exact identity) or fallback by unique `toolCallId`/`toolName` key only when content still equals the original. `branch-outputs.ts` excludes any message targeted by a context edit in the active branch from pruning, summarizer input and recovery; changed content from earlier context hooks is also left untouched.
 4. For each match, `buildPrunedToolResult(message, record)` — deep-clones the message, replaces text with a stub.
 
 **Stub format:**
@@ -207,7 +209,7 @@ Tool name: `compact_plus_query_tool_output`
 | `MAX_QUERY_SCAN_TOTAL_CHARS` | 50,000 |
 | `MAX_QUERY_RESULT_CHARS` | 50,000 |
 
-**Content recovery:** Full original content requires `includeContent=true` and is limited by `toolOutputQueryMaxChars` (default 12,000) plus hard internal scan/result caps. Original content is read **only** from the current branch's existing tool-result messages — never from persisted metadata.
+**Content recovery:** Full original content requires `includeContent=true` and is limited by `toolOutputQueryMaxChars` (default 12,000) plus hard internal scan/result caps. Original content is read **only** from the current branch's existing, unedited tool-result messages — never from persisted metadata. Compacted historical originals remain recoverable unless explicitly context-edited.
 
 ## Metadata reconstruction (`src/tool-output-pruning/metadata.ts`)
 
