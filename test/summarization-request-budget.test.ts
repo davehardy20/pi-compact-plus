@@ -91,9 +91,8 @@ describe("measureSummaryRequestTokens", () => {
 			reserveTokens: 16_384,
 		});
 
-		// Pi renders the summarization conversation through serializeConversation, which drops
-		// image blocks (it keeps user and assistant text, thinking, tool calls, and truncated tool
-		// results), so a megabyte of image data is not part of the request being measured and must
+		// The pinned Pi 1.7.0 helper serializes text and tool activity while dropping image
+		// blocks (historical thinking handling is covered separately), so a megabyte of image data is not part of the request being measured and must
 		// not move the guard's numbers.
 		expect(without).toBeDefined();
 		expect(withImage).toBeDefined();

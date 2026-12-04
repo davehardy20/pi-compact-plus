@@ -69,6 +69,8 @@ export interface CompactPlusStatus {
 	lastVerdict: Readonly<CompactionVerdict> | null;
 	lastInjectedEcho: string | null;
 	telemetryPersistenceIssues: TelemetryPersistenceIssue[];
+	/** Optional for callers constructing status snapshots; absent means zero. */
+	summarizationKeyFailures?: number;
 	thresholdSettings?: CompactPlusThresholdSettings;
 }
 

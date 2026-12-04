@@ -114,6 +114,7 @@ export function registerCompactPlusCommands(
 					lastVerdict: compactionCoordinator.getLastVerdict(),
 					lastInjectedEcho: state.lastInjectedEcho,
 					telemetryPersistenceIssues: state.telemetryPersistenceIssues,
+					summarizationKeyFailures: state.summarizationKeyFailures,
 					settings: thresholdSettings,
 				});
 				const lines = formatStatusLines(status);
@@ -162,6 +163,7 @@ export function buildStatusSnapshot(args: {
 	lastVerdict: Readonly<CompactionVerdict> | null;
 	lastInjectedEcho: string | null;
 	telemetryPersistenceIssues?: TelemetryPersistenceIssue[];
+	summarizationKeyFailures?: number;
 	settings?: CompactPlusThresholdSettings;
 }): CompactPlusStatus {
 	const settings = resolveThresholdSettings(args.settings);
@@ -199,6 +201,7 @@ export function buildStatusSnapshot(args: {
 		lastVerdict: args.lastVerdict,
 		lastInjectedEcho: args.lastInjectedEcho,
 		telemetryPersistenceIssues: args.telemetryPersistenceIssues ?? [],
+		summarizationKeyFailures: args.summarizationKeyFailures ?? 0,
 		thresholdSettings: settings,
 	};
 }
@@ -415,6 +418,11 @@ export function formatStatusLines(status: CompactPlusStatus): string[] {
 	return [
 		...formatStatusCoreLines(status, settings),
 		...formatNativeUsageDetail(status),
+		...((status.summarizationKeyFailures ?? 0) > 0
+			? [
+					`  Summarization key failures (session): ${status.summarizationKeyFailures}`,
+				]
+			: []),
 		...formatTelemetryIssueLines(status.telemetryPersistenceIssues),
 		...formatLastCompactionLines(status.lastCompaction),
 		...formatTopLevelFallback(topLevelFallback),

@@ -35,9 +35,11 @@ vi.mock("@earendil-works/pi-coding-agent", async (importOriginal) => {
 	return { ...actual, compact: routed };
 });
 
+import { buildStatusSnapshot, formatStatusLines } from "../src/commands.js";
 import {
 	CompactionCoordinator,
 	guidanceDigest,
+	STRUCTURAL_DEPTH_BUDGET,
 } from "../src/compaction-coordinator.js";
 import { registerCompactPlusEventHandlers } from "../src/events.js";
 import { DEFAULT_COMPACT_PLUS_THRESHOLD_SETTINGS } from "../src/settings.js";
@@ -1195,6 +1197,114 @@ ${"old context ".repeat(90_000)}`),
 		).toEqual({ cancel: true });
 	});
 
+	it.each([
+		{ depthOffset: -1, expectedWarnings: 2 },
+		{ depthOffset: 0, expectedWarnings: 1 },
+		{ depthOffset: 1, expectedWarnings: 1 },
+	])(
+		"pins the depth cutoff at budget + $depthOffset",
+		async ({ depthOffset, expectedWarnings }) => {
+			const state = new CompactionState();
+			const ctx = createCtx({ contextWindow: 200_000 });
+			const coordinator = createCoordinator(state, { usageTokens: 500_000 });
+			const call = (leaf: string): AgentMessage => {
+				let argumentsValue: unknown = leaf;
+				for (
+					let depth = 0;
+					depth < STRUCTURAL_DEPTH_BUDGET + depthOffset;
+					depth++
+				) {
+					argumentsValue = { nested: argumentsValue };
+				}
+				return {
+					role: "assistant",
+					content: [
+						{ type: "text", text: "x".repeat(1_000_000) },
+						{
+							type: "toolCall",
+							id: "depth",
+							name: "read",
+							arguments: argumentsValue,
+						},
+					],
+					timestamp: 1,
+				} as AgentMessage;
+			};
+			for (const leaf of ["v", "longer leaf"]) {
+				expect(
+					await coordinator.onSessionBeforeCompact(
+						event(ctx, [call(leaf)]),
+						ctx,
+					),
+				).toEqual({ cancel: true });
+			}
+			expect(
+				vi
+					.mocked(ctx.ui.notify)
+					.mock.calls.filter((call) => call[1] === "warning"),
+			).toHaveLength(expectedWarnings);
+		},
+	);
+
+	it("distinguishes key-building failures from an unmeasurable request in status", async () => {
+		const state = new CompactionState();
+		const ctx = createCtx({ contextWindow: 200_000 });
+		const coordinator = createCoordinator(state, { usageTokens: 500_000 });
+		const measure = vi
+			.spyOn(summaryBudget, "measureSummaryRequestTokens")
+			.mockResolvedValue(undefined);
+		try {
+			await coordinator.onSessionBeforeCompact(
+				event(ctx, [user("Ordinary request")]),
+				ctx,
+			);
+			expect(state.summarizationKeyFailures).toBe(0);
+			const hostile = {
+				get privatePayload(): never {
+					throw new Error("secret payload details");
+				},
+			};
+			const cut = event(ctx, [
+				{
+					role: "assistant",
+					content: [
+						{
+							type: "toolCall",
+							id: "hostile",
+							name: "read",
+							arguments: hostile,
+						},
+					],
+					timestamp: 1,
+				} as unknown as AgentMessage,
+			]);
+			await coordinator.onSessionBeforeCompact(cut, ctx);
+			await coordinator.onSessionBeforeCompact(cut, ctx);
+			expect(state.summarizationKeyFailures).toBe(2);
+			const snapshot = buildStatusSnapshot({
+				usage: null,
+				selectedMode: null,
+				isCompacting: false,
+				lastCompactTime: 0,
+				lastCompaction: null,
+				lastVerdict: null,
+				lastInjectedEcho: null,
+				summarizationKeyFailures: state.summarizationKeyFailures,
+			});
+			const status = formatStatusLines(snapshot).join("\n");
+			expect(status).toContain("Summarization key failures (session): 2");
+			expect(status).not.toContain("secret payload details");
+			expect(state.telemetryPersistenceIssues).toEqual([]);
+			state.summarizationKeyFailures = Number.MAX_SAFE_INTEGER;
+			await coordinator.onSessionBeforeCompact(cut, ctx);
+			expect(state.summarizationKeyFailures).toBe(Number.MAX_SAFE_INTEGER);
+			state.reset();
+			expect(state.summarizationKeyFailures).toBe(0);
+		} finally {
+			measure.mockRestore();
+		}
+	});
+
 	it("keys a deeply nested payload as partial instead of recursing without bound", async () => {
 		const state = new CompactionState();
 		const ctx = createCtx({ contextWindow: 200_000 });
@@ -1208,18 +1318,18 @@ ${"old context ".repeat(90_000)}`),
 		// so what is being asserted is that the walk stops at its own budget, not how deep a
 		// particular Node build tolerates before throwing. The margin over the budget is named so
 		// that raising STRUCTURAL_DEPTH_BUDGET past it fails here with an obvious cause.
-		const NEST_DEPTH_PAST_BUDGET = 800;
+		const NEST_DEPTH_PAST_BUDGET = STRUCTURAL_DEPTH_BUDGET + 1;
 		const nest = (leaf: unknown): unknown => {
 			let value = leaf;
 			for (let index = 0; index < NEST_DEPTH_PAST_BUDGET; index++)
 				value = { nested: value };
 			return value;
 		};
-		const call = (leaf: string): AgentMessage =>
+		const call = (leaf: string, text = "x".repeat(1_000_000)): AgentMessage =>
 			({
 				role: "assistant",
 				content: [
-					{ type: "text", text: "x".repeat(1_000_000) },
+					{ type: "text", text },
 					{ type: "toolCall", id: "c1", name: "read", arguments: nest(leaf) },
 				],
 				timestamp: 1,
@@ -1240,6 +1350,15 @@ ${"old context ".repeat(90_000)}`),
 				ctx,
 			),
 		).toEqual({ cancel: true });
+		expect(warnings()).toBe(1);
+		// The same depth-exhausted arguments must not carry an old decline
+		// once the text Pi actually summarizes fits again.
+		expect(
+			await coordinator.onSessionBeforeCompact(
+				event(ctx, [call("v", "small task")]),
+				ctx,
+			),
+		).toBeUndefined();
 		expect(warnings()).toBe(1);
 	});
 
@@ -1487,10 +1606,8 @@ ${"old context ".repeat(90_000)}`),
 				timestamp: 1,
 			}) as unknown as AgentMessage;
 
-		// Characterization of the measurement blind spot: Pi renders the summarization
-		// conversation through serializeConversation, which drops image blocks, so estimateTokens
-		// (which would otherwise score each image at the fixed ESTIMATED_IMAGE_CHARS = 4800) never
-		// sees them. The overflow below is caused entirely by the text payload.
+		// Characterization against the pinned Pi 1.7.0: serializeConversation drops image
+		// blocks before estimateTokens sees the summary conversation. The overflow below is caused entirely by the text payload.
 		expect(
 			await coordinator.onSessionBeforeCompact(
 				event(ctx, [withImage("aGVsbG8=")]),

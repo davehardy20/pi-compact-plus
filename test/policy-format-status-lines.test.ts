@@ -24,6 +24,15 @@ const baseStatus = (
 });
 
 describe("formatStatusLines characterization", () => {
+	it("only shows summarization key diagnostics when failures occurred", () => {
+		expect(formatStatusLines(baseStatus()).join("\n")).not.toContain(
+			"Summarization key failures",
+		);
+		expect(
+			formatStatusLines(baseStatus({ summarizationKeyFailures: 3 })),
+		).toContain("  Summarization key failures (session): 3");
+	});
+
 	it("renders the failing freshness check and phase", () => {
 		const lines = formatStatusLines(
 			baseStatus({
