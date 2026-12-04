@@ -44,11 +44,17 @@ const cases = [
 	"manual flush with blocked input hook",
 ] as const;
 
+const handoffRoot = process.env.PI_COMPACT_PLUS_TEST_HANDOFF_ROOT;
+const runtimeCandidatesIncludingSdkHandoff = [
+	"project 1.7.0",
+	"compatibility 1.5.2",
+	...(handoffRoot ? ["SDK handoff candidate"] : []),
+];
 for (const scenario of cases) {
-	it.for(["project 1.7.0", "compatibility 1.5.2"])(
+	it.for(runtimeCandidatesIncludingSdkHandoff)(
 		`%s SDK: ${scenario}`,
 		async (version, test) => {
-			if (version !== "project 1.7.0" && !installedRoot) {
+			if (version === "compatibility 1.5.2" && !installedRoot) {
 				test.skip();
 				return;
 			}
@@ -56,7 +62,14 @@ for (const scenario of cases) {
 				version === "project 1.7.0"
 					? projectSdk
 					: await import(
-							pathToFileURL(join(installedRoot ?? "", "dist/index.js")).href
+							pathToFileURL(
+								join(
+									version === "SDK handoff candidate"
+										? (handoffRoot ?? "")
+										: (installedRoot ?? ""),
+									"dist/index.js",
+								),
+							).href
 						);
 			const root = mkdtempSync(join(tmpdir(), "compact-plus-flush-"));
 			const fetchSpy = vi
@@ -65,6 +78,7 @@ for (const scenario of cases) {
 			const gate = deferred();
 			const admissionGate = deferred();
 			const summaryGate = deferred();
+			const supportedHandoff = version === "SDK handoff candidate";
 			const lateSettlement =
 				scenario === "manual flush with late settled input";
 			const blockedInput = scenario === "manual flush with blocked input hook";
@@ -374,14 +388,19 @@ for (const scenario of cases) {
 				await run;
 				await manualFlush;
 				if (manual) {
-					// Unsupported SDKs drop overlapping candidates. Only a new run
-					// that settles after pruning finishes may compact normally.
+					// Unsupported SDKs drop overlaps. A supporting SDK admits an
+					// unsuperseded candidate only after pruning and all settlement handlers.
 					await new Promise<void>((resolve) => setImmediate(resolve));
 					await new Promise<void>((resolve) => setImmediate(resolve));
 					expect(order.indexOf("agent_settled")).toBeLessThan(
 						order.indexOf("pruning:end"),
 					);
 					if (heldAdmission) {
+						await vi.waitFor(() => expect(order).toContain("compact:commit"));
+						expect(order.indexOf("pruning:end")).toBeLessThan(
+							order.indexOf("compact:start"),
+						);
+					} else if (supportedHandoff) {
 						await vi.waitFor(() => expect(order).toContain("compact:commit"));
 						expect(order.indexOf("pruning:end")).toBeLessThan(
 							order.indexOf("compact:start"),
@@ -406,7 +425,8 @@ for (const scenario of cases) {
 						order.indexOf("compact:start"),
 					);
 				}
-				const expectedCompactions = !manual || heldAdmission ? 1 : 0;
+				const expectedCompactions =
+					!manual || heldAdmission || supportedHandoff ? 1 : 0;
 				expect(order.filter((e) => e === "compact:start")).toHaveLength(
 					expectedCompactions,
 				);

@@ -220,3 +220,62 @@ it("does not retain a readiness waiter when pruning never finishes", async () =>
 		await f.finish();
 	}
 });
+
+// The SDK decides when to invoke this callback; Compact+ never awaits readiness here.
+it("registers existing readiness and prepares without calling the aborting API", async () => {
+	const f = fixture();
+	let prepare:
+		| (() => ReturnType<CompactionCoordinator["prepareAutoCompact"]>)
+		| undefined;
+	let readiness: Promise<void> | undefined;
+	const start = vi.fn();
+	const request = {
+		customInstructions: "summarize",
+		onStart: start,
+		continueWith: "Continue with the current task.",
+	};
+	const policy = vi
+		.spyOn(f.coordinator, "prepareAutoCompact")
+		.mockReturnValue(request);
+	await f.finalTurn();
+	await f.event("agent_settled", {
+		compactWhenReady: (ready: Promise<void>, callback: typeof prepare) => {
+			readiness = ready;
+			prepare = callback;
+		},
+	});
+	expect(readiness).toBeDefined();
+	expect(policy).not.toHaveBeenCalled();
+	expect(start).not.toHaveBeenCalled();
+	await f.finish();
+	await readiness;
+	expect(prepare?.()).toBe(request);
+	expect(policy).toHaveBeenCalledExactlyOnceWith(f.ctx, "turn_end", 3);
+	expect(start).not.toHaveBeenCalled();
+	expect(f.ctx.compact).not.toHaveBeenCalled();
+});
+
+it.each([
+	"turn_start",
+	"session_before_switch",
+	"session_before_fork",
+	"session_tree",
+	"session_before_compact",
+	"session_shutdown",
+])("declines an SDK-owned callback invalidated by %s", async (transition) => {
+	const f = fixture();
+	let prepare:
+		| (() => ReturnType<CompactionCoordinator["prepareAutoCompact"]>)
+		| undefined;
+	const policy = vi.spyOn(f.coordinator, "prepareAutoCompact");
+	await f.finalTurn();
+	await f.event("agent_settled", {
+		compactWhenReady: (_ready: Promise<void>, callback: typeof prepare) => {
+			prepare = callback;
+		},
+	});
+	await f.event(transition);
+	await f.finish();
+	expect(prepare?.()).toBeUndefined();
+	expect(policy).not.toHaveBeenCalled();
+});

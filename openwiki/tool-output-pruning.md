@@ -253,7 +253,7 @@ Called from `onSessionTree()` — i.e. on `session_tree`, `session_start`, and `
 - `onAgentStart()` → reset pending
 - `onTurnEnd(event)` → capture batch
 - `hasPendingFlush()` → check pending batches **or active provider calls**, including calls that outlive a new run's pending-state reset (not a completion signal)
-- `waitForPendingFlush()` → snapshot active message-end/manual flush promises; returns `undefined` if none exist. Starts no new work and handles settled failures. Kept for diagnostics/tests; settlement does not observe or await it. Overlap recovery is blocked on the SDK-owned handoff in `pl-0a8e`.
+- `waitForPendingFlush()` → snapshot active message-end/manual flush promises; returns `undefined` if none exist. Starts no new work and handles settled failures. Supporting hosts receive this snapshot through their SDK-owned `compactWhenReady` handoff; the extension never awaits it in settlement. Older hosts do not create a waiter. SDK publication/rollout remains tracked in `pl-0a8e`.
 - `onMessageEnd(event, ctx, pi, options)` → flush (append goes through `guardedAppendEntry`)
 - `onSessionStart(ctx)` → hydrate the branch after session reset (delegates to `onSessionTree`)
 - `onSessionTree(ctx)` → reconstruct + reconcile (branch switch, session start, model change)

@@ -90,33 +90,32 @@ export interface LifecycleOptions {
 }
 
 /**
- * Unified compaction lifecycle for both manual and auto triggers.
- *
- * Handles state setup, ctx.compact() call, and onComplete/onError cleanup.
- * This replaces the 4 duplicated cleanup blocks that existed before.
+ * Prepare shared completion/error callbacks without claiming compaction yet.
+ * The SDK-owned handoff calls start only after its atomic admission check;
+ * the legacy/manual entry point starts immediately before ctx.compact().
  */
-export function executeCompaction(
+export function prepareCompactionRequest(
 	mode: CompactionMode,
 	focus: CurrentFocus,
 	state: CompactionState,
 	ctx: Parameters<Parameters<ExtensionAPI["on"]>[1]>[1],
 	pi: ExtensionAPI,
 	options?: LifecycleOptions,
-): void {
-	state.selectedMode = mode;
-	state.isCompacting = true;
+): {
+	request: Parameters<ExtensionEventContext["compact"]>[0];
+	start: () => void;
+	fail: (error: unknown) => never;
+} {
 	const compactionEpoch = state.currentCompactionEpoch;
 	// The decline stamp is attempt-scoped. The compaction epoch only moves on a
 	// session transition, so a stamp left over from an earlier attempt must not
 	// silence this attempt's failure notice. The coordinator re-stamps it when it
 	// reports an overflow during this attempt.
-	state.lastOverflowReportedEpoch = null;
 	const hadUI = safeReadHasUI(ctx);
 	// Only a verdict produced by this attempt can replace Pi's generic error.
 	const verdictAtStart = state.lastVerdict;
 
 	const instructions = buildSummaryInstructions(mode, focus);
-	state.lastIssuedCompactionInstructions = instructions;
 	const request: Parameters<typeof ctx.compact>[0] = {
 		customInstructions: instructions,
 		onComplete: (result) => {
@@ -169,18 +168,44 @@ export function executeCompaction(
 		},
 	};
 
-	// A synchronous throw from Pi must settle the attempt exactly the way its callbacks
-	// do. Otherwise state.isCompacting stays true and every later attempt is refused as
-	// "already in progress", which blocks compaction for the rest of the session.
+	return {
+		request,
+		start: () => {
+			state.selectedMode = mode;
+			state.isCompacting = true;
+			state.lastOverflowReportedEpoch = null;
+			state.lastIssuedCompactionInstructions = instructions;
+		},
+		fail: (error) => {
+			options?.onSettled?.();
+			settleAttempt(state, { clearPending: true, resetTokens: true });
+			options?.persist?.();
+			throw error;
+		},
+	};
+}
+
+export function executeCompaction(
+	mode: CompactionMode,
+	focus: CurrentFocus,
+	state: CompactionState,
+	ctx: ExtensionEventContext,
+	pi: ExtensionAPI,
+	options?: LifecycleOptions,
+): void {
+	const lifecycle = prepareCompactionRequest(
+		mode,
+		focus,
+		state,
+		ctx,
+		pi,
+		options,
+	);
+	lifecycle.start();
 	try {
-		ctx.compact(request);
+		ctx.compact(lifecycle.request);
 	} catch (error) {
-		options?.onSettled?.();
-		// No epoch guard here: a synchronous throw means no callback can ever arrive for
-		// this attempt, so there is no late settlement to distinguish it from.
-		settleAttempt(state, { clearPending: true, resetTokens: true });
-		options?.persist?.();
-		throw error;
+		lifecycle.fail(error);
 	}
 }
 

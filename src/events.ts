@@ -1,7 +1,10 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-
 import type { CompactionCoordinator } from "./compaction-coordinator.js";
+import {
+	captureModelSnapshot,
+	modelMatchesSnapshot,
+} from "./compaction-freshness.js";
 import {
 	compactionVerdictFromReason,
 	isCompactionVerdict,
@@ -13,6 +16,7 @@ import { createSessionBranchView } from "./session-branch-view.js";
 import { extractCurrentFocusFromBranch } from "./session-evidence.js";
 import type { CompactionState } from "./state.js";
 import type { ToolOutputPruningCoordinator } from "./tool-output-pruning/coordinator.js";
+import { TOOL_PRUNE_SUMMARY_CUSTOM_TYPE } from "./types.js";
 
 export interface CompactPlusEventRegistryOptions {
 	state: CompactionState;
@@ -32,7 +36,9 @@ export function registerCompactPlusEventHandlers(
 		waitForTelemetryPersistence,
 	}: CompactPlusEventRegistryOptions,
 ): void {
+	let candidateGeneration = 0;
 	const invalidateAutoCandidate = () => {
+		candidateGeneration++;
 		state.pendingAutoCompactTurnIndex = null;
 	};
 
@@ -130,7 +136,7 @@ export function registerCompactPlusEventHandlers(
 		});
 	});
 
-	pi.on("agent_settled", async (_event, ctx) => {
+	pi.on("agent_settled", async (event, ctx) => {
 		await confirmBoundary(ctx);
 		// Pi emits this only after the run's tools, retries, and queued messages
 		// have settled. Never call ctx.compact() inside message_end/turn_end: it
@@ -138,9 +144,62 @@ export function registerCompactPlusEventHandlers(
 		const turnIndex = state.pendingAutoCompactTurnIndex;
 		state.pendingAutoCompactTurnIndex = null;
 		if (turnIndex === null || !ctx.isIdle() || ctx.hasPendingMessages()) return;
-		// Pending manual pruning cannot safely hand this candidate back to the
-		// current SDK. Drop it instead of retaining context or retrying outside
-		// settlement; hidden input admission can supersede public idle checks.
+		// New SDK capability is optional at the released-host boundary. The SDK
+		// owns waiting, permanent input supersession and the atomic native claim.
+		const supported = event as typeof event & {
+			compactWhenReady?: (
+				ready: Promise<void>,
+				prepare: () => ReturnType<CompactionCoordinator["prepareAutoCompact"]>,
+			) => void;
+		};
+		if (typeof supported.compactWhenReady === "function") {
+			const pending = toolOutputPruning.hasPendingFlush();
+			const flush = pending
+				? toolOutputPruning.waitForPendingFlush()
+				: undefined;
+			if (pending && !flush) return;
+			const generation = candidateGeneration;
+			const epoch = state.currentCompactionEpoch;
+			const sessionId = ctx.sessionManager.getSessionId();
+			const model = captureModelSnapshot(ctx.model);
+			const branchIds = ctx.sessionManager.getBranch().map((entry) => entry.id);
+			supported.compactWhenReady(
+				flush ? flush.then(() => undefined) : Promise.resolve(),
+				() => {
+					if (
+						candidateGeneration !== generation ||
+						state.currentCompactionEpoch !== epoch ||
+						ctx.sessionManager.getSessionId() !== sessionId ||
+						ctx.signal?.aborted ||
+						!modelMatchesSnapshot(model, ctx.model) ||
+						!ctx.isIdle() ||
+						ctx.hasPendingMessages() ||
+						toolOutputPruning.hasPendingFlush()
+					)
+						return undefined;
+					const branch = ctx.sessionManager.getBranch();
+					if (
+						branch.length < branchIds.length ||
+						branchIds.some((id, index) => branch[index]?.id !== id) ||
+						branch
+							.slice(branchIds.length)
+							.some(
+								(entry) =>
+									entry.type !== "custom" ||
+									entry.customType !== TOOL_PRUNE_SUMMARY_CUSTOM_TYPE,
+							)
+					)
+						return undefined;
+					return compactionCoordinator.prepareAutoCompact(
+						ctx,
+						"turn_end",
+						turnIndex,
+					);
+				},
+			);
+			return;
+		}
+		// Unsupported hosts drop overlapping candidates without retaining context.
 		if (toolOutputPruning.hasPendingFlush()) return;
 		await compactionCoordinator.maybeAutoCompact(ctx, "turn_end", turnIndex);
 	});

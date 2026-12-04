@@ -32,7 +32,11 @@ import {
 	resolveCompactionRuntimeCompatibility,
 } from "./compatibility.js";
 import { buildPersistedFocusEcho } from "./focus-echo/index.js";
-import { type ExtensionEventContext, executeCompaction } from "./lifecycle.js";
+import {
+	type ExtensionEventContext,
+	executeCompaction,
+	prepareCompactionRequest,
+} from "./lifecycle.js";
 import { isAssistantMessage } from "./pi-messages.js";
 import { getModeFromEffectiveUsage, modelKey } from "./policy.js";
 import { extractTextContent } from "./session-evidence.js";
@@ -49,6 +53,7 @@ import {
 } from "./summarization-overflow.js";
 import { measureSummaryRequestTokens } from "./summarization-request-budget.js";
 import {
+	CONTINUATION_PROMPT,
 	type CompactionMode,
 	type CompactionTelemetry,
 	type EffectiveUsage,
@@ -830,11 +835,11 @@ export class CompactionCoordinator {
 		return headless && !ctx.sessionManager.getSessionFile();
 	}
 
-	async maybeAutoCompact(
+	private planAutoCompaction(
 		ctx: ExtensionEventContext,
 		triggerSource: AutoTriggerSource,
 		turnIndex?: number,
-	): Promise<void> {
+	) {
 		if (this.disableAutoCompaction) return;
 		if (this.isEphemeralHeadlessChild(ctx)) return;
 
@@ -851,7 +856,6 @@ export class CompactionCoordinator {
 		const mode = getModeFromEffectiveUsage(usage, this.thresholdSettings);
 		if (!mode || mode === "checkpoint") return;
 
-		const now = Date.now();
 		if (this.state.isOnCooldown(this.thresholdSettings.cooldownMs)) return;
 
 		// Regrowth can only be measured against a token count; without one, rely
@@ -873,25 +877,68 @@ export class CompactionCoordinator {
 
 		const autoFocus = extractTriggerFocus(currentProjectedMessages(ctx));
 
-		this.state.selectedMode = mode;
-		this.state.isCompacting = true;
-		this.state.lastCompactTime = now;
-		this.state.lastTriggerAuto = true;
-		if (turnIndex !== undefined) {
-			this.state.lastCompactTurnIndex = turnIndex;
-		}
+		return {
+			mode,
+			focus: autoFocus,
+			start: () => {
+				this.state.selectedMode = mode;
+				this.state.isCompacting = true;
+				this.state.lastCompactTime = Date.now();
+				this.state.lastTriggerAuto = true;
+				if (turnIndex !== undefined) {
+					this.state.lastCompactTurnIndex = turnIndex;
+				}
 
-		const percentText =
-			usage.percent === null ? "unknown" : `${usage.percent.toFixed(0)}%`;
-		const tokensText =
-			usage.tokens === null ? "unknown" : usage.tokens.toLocaleString();
+				const percentText =
+					usage.percent === null ? "unknown" : `${usage.percent.toFixed(0)}%`;
+				const tokensText =
+					usage.tokens === null ? "unknown" : usage.tokens.toLocaleString();
 
-		ctx.ui.notify(
-			`📦 Compact+ auto-compaction triggered at ${percentText} (${tokensText} / ${model.contextWindow.toLocaleString()} tokens) — mode: ${mode}, thresholdMode: ${this.thresholdSettings.thresholdMode} (${triggerSource})`,
-			"info",
+				ctx.ui.notify(
+					`📦 Compact+ auto-compaction triggered at ${percentText} (${tokensText} / ${model.contextWindow.toLocaleString()} tokens) — mode: ${mode}, thresholdMode: ${this.thresholdSettings.thresholdMode} (${triggerSource})`,
+					"info",
+				);
+			},
+		};
+	}
+
+	/** Synchronous policy for an SDK-owned, non-aborting compaction claim. */
+	prepareAutoCompact(
+		ctx: ExtensionEventContext,
+		triggerSource: AutoTriggerSource,
+		turnIndex?: number,
+	) {
+		const plan = this.planAutoCompaction(ctx, triggerSource, turnIndex);
+		if (!plan) return undefined;
+		const lifecycle = prepareCompactionRequest(
+			plan.mode,
+			plan.focus,
+			this.state,
+			ctx,
+			this.pi,
+			{
+				persist: this.persistTelemetrySnapshot,
+			},
 		);
+		return {
+			...lifecycle.request,
+			onStart: () => {
+				lifecycle.start();
+				plan.start();
+			},
+			continueWith: CONTINUATION_PROMPT,
+		};
+	}
 
-		executeCompaction(mode, autoFocus, this.state, ctx, this.pi, {
+	async maybeAutoCompact(
+		ctx: ExtensionEventContext,
+		triggerSource: AutoTriggerSource,
+		turnIndex?: number,
+	): Promise<void> {
+		const plan = this.planAutoCompaction(ctx, triggerSource, turnIndex);
+		if (!plan) return;
+		plan.start();
+		executeCompaction(plan.mode, plan.focus, this.state, ctx, this.pi, {
 			sendContinuation: true,
 			persist: this.persistTelemetrySnapshot,
 		});

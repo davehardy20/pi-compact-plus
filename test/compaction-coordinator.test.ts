@@ -619,3 +619,28 @@ describe("CompactionCoordinator.maybeAutoCompact runtime guards", () => {
 		expect(ctx.compact).toHaveBeenCalledOnce();
 	});
 });
+
+it("defers state changes until the SDK admits the prepared automatic attempt", () => {
+	const { coordinator, state } = createCoordinator();
+	const ctx = createMockCtx({ sessionFile: "/tmp/session.jsonl" });
+	setProjectedUser(ctx, "Task: finish the repair.");
+	const request = coordinator.prepareAutoCompact(ctx, "turn_end", 2);
+	expect(request).toBeDefined();
+	expect(state.isCompacting).toBe(false);
+	expect(state.lastCompactTurnIndex).toBe(-1);
+	expect(state.lastCompactTime).toBe(0);
+	expect(state.lastIssuedCompactionInstructions).toBeNull();
+	expect(ctx.compact).not.toHaveBeenCalled();
+	expect(ctx.ui.notify).not.toHaveBeenCalled();
+	request?.onStart();
+	expect(state.isCompacting).toBe(true);
+	expect(state.selectedMode).toBe("standard");
+	expect(state.lastCompactTurnIndex).toBe(2);
+	expect(state.lastIssuedCompactionInstructions).toBe(
+		request?.customInstructions,
+	);
+	expect(request?.continueWith).toBe("Continue with the current task.");
+	request?.onError?.(new Error("fixture failure"));
+	expect(state.isCompacting).toBe(false);
+	expect(state.lastIssuedCompactionInstructions).toBeNull();
+});
