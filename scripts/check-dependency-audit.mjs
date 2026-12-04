@@ -10,9 +10,6 @@ import {
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Dave accepted this development-only risk, not a vulnerability fix (7566).
-const ADVISORY = "https://github.com/advisories/GHSA-fc5q-39xc-vjpf";
-const EXPIRES = "2026-11-25T00:00:00Z";
 const LIMIT = 1048576;
 const LEVELS = ["info", "low", "moderate", "high", "critical"];
 class AuditFailure extends Error {}
@@ -36,11 +33,7 @@ function ancestors(roots, parents) {
 	return found;
 }
 
-export function assessAudit(report, lock, status, now = Date.now()) {
-	requireValid(
-		Number.isFinite(now) && now >= 0 && now < Date.parse(EXPIRES),
-		"Picomatch exception expired or clock invalid; remove/review the exception.",
-	);
+export function assessAudit(report, lock, status) {
 	requireValid(
 		record(report) &&
 			report.auditReportVersion === 2 &&
@@ -57,7 +50,6 @@ export function assessAudit(report, lock, status, now = Date.now()) {
 	requireValid(entries.length <= 512, "Audit report exceeds policy bounds.");
 	const parents = new Map(entries.map(([name]) => [name, []]));
 	const roots = new Set();
-	const acceptedRoots = new Set();
 	const counts = Object.fromEntries(LEVELS.map((level) => [level, 0]));
 	let edges = 0;
 	for (const [name, entry] of entries) {
@@ -72,7 +64,10 @@ export function assessAudit(report, lock, status, now = Date.now()) {
 			"Malformed vulnerability entry.",
 		);
 		counts[entry.severity]++;
-		requireValid(entry.severity !== "critical", "Critical findings remain.");
+		requireValid(
+			entry.severity !== "critical" && entry.severity !== "high",
+			"High/critical findings remain; run npm audit for details.",
+		);
 		for (const node of entry.nodes) {
 			requireValid(
 				typeof node === "string" &&
@@ -100,24 +95,10 @@ export function assessAudit(report, lock, status, now = Date.now()) {
 				"Malformed direct advisory.",
 			);
 			roots.add(name);
-			if (cause.severity !== "high" && cause.severity !== "critical") continue;
 			requireValid(
-				name === "picomatch" &&
-					cause.url === ADVISORY &&
-					cause.severity === "high" &&
-					entry.severity === "high" &&
-					entry.nodes.every((node) => {
-						const pinned = lock.packages[node];
-						return (
-							/(?:^|\/)node_modules\/picomatch$/.test(node) &&
-							record(pinned) &&
-							pinned.version === "4.0.7" &&
-							pinned.dev === true
-						);
-					}),
-				"Unaccepted high/critical advisory; run npm audit for details.",
+				cause.severity !== "high" && cause.severity !== "critical",
+				"High/critical findings remain; run npm audit for details.",
 			);
-			acceptedRoots.add(name);
 		}
 	}
 	const metadata = report.metadata.vulnerabilities;
@@ -131,15 +112,10 @@ export function assessAudit(report, lock, status, now = Date.now()) {
 	);
 	// Reachability, not recursive whitelisting: npm's peer graph can be cyclic.
 	const explained = ancestors(roots, parents);
-	const accepted = ancestors(acceptedRoots, parents);
-	for (const [name, entry] of entries) {
+	for (const [name] of entries) {
 		requireValid(explained.has(name), "Audit entry has no advisory cause.");
-		requireValid(
-			entry.severity !== "high" || accepted.has(name),
-			"Unexplained high-severity finding.",
-		);
 	}
-	return { ...counts, accepted: counts.high, expires: EXPIRES };
+	return counts;
 }
 
 function readLock(root) {
@@ -158,7 +134,7 @@ function readLock(root) {
 	}
 }
 
-export function runAudit(run = spawnSync, now) {
+export function runAudit(run = spawnSync) {
 	const root = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
 	const locked = readLock(root);
 	const result = run(
@@ -198,7 +174,7 @@ export function runAudit(run = spawnSync, now) {
 	} catch {
 		throw new AuditFailure("Audit or lockfile is not valid JSON.");
 	}
-	return assessAudit(report, lock, result.status, now ?? Date.now());
+	return assessAudit(report, lock, result.status);
 }
 
 if (
@@ -212,7 +188,7 @@ if (
 		);
 		const result = runAudit();
 		console.log(
-			`Audit: ${result.info} info, ${result.low} low, ${result.moderate} moderate; ${result.accepted} high package entries temporarily accepted for GHSA-fc5q-39xc-vjpf only; expires ${result.expires}. This is risk acceptance, NOT a vulnerability fix.`,
+			`Audit: ${result.info} info, ${result.low} low, ${result.moderate} moderate; no high/critical findings. No advisory exceptions.`,
 			"Run npm audit --audit-level=high to inspect the unfiltered findings.",
 		);
 	} catch (error) {
