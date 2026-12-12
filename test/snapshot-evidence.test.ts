@@ -537,8 +537,8 @@ describe("evidence-weighted session snapshot extraction", () => {
 			),
 		]);
 
-		expect(snapshot.blockers.join("\n")).not.toMatch(/stale validation/i);
-		expect(snapshot.currentErrors.join("\n")).not.toMatch(/stale validation/i);
+		expect(snapshot.blockers.join("\n")).toMatch(/stale validation/i);
+		expect(snapshot.currentErrors.join("\n")).toMatch(/stale validation/i);
 		expect(snapshot.completedWork.join("\n")).toMatch(/error-handling/i);
 	});
 
@@ -548,12 +548,12 @@ describe("evidence-weighted session snapshot extraction", () => {
 			bashExecution("npm run build", "Compiled successfully"),
 		]);
 
-		expect(snapshot.blockers.join("\n")).not.toMatch(/stale build/i);
-		expect(snapshot.currentErrors.join("\n")).not.toMatch(/stale build/i);
+		expect(snapshot.blockers.join("\n")).toMatch(/stale build/i);
+		expect(snapshot.currentErrors.join("\n")).toMatch(/stale build/i);
 		expect(snapshot.completedWork.join("\n")).toMatch(/npm run build passed/i);
 	});
 
-	it("does not keep historical assistant error prose after a retry", () => {
+	it("retains unmatched tool failure despite assistant retry prose", () => {
 		const snapshot = extractSessionSnapshot([
 			assistantText("Earlier error: Redis was unavailable in the test env."),
 			toolResult("Error: Redis connection refused", true),
@@ -563,10 +563,8 @@ describe("evidence-weighted session snapshot extraction", () => {
 			),
 		]);
 
-		expect(snapshot.blockers.join("\n")).not.toMatch(
-			/redis|connection refused/i,
-		);
-		expect(snapshot.currentErrors.join("\n")).not.toMatch(
+		expect(snapshot.blockers.join("\n")).toMatch(/redis|connection refused/i);
+		expect(snapshot.currentErrors.join("\n")).toMatch(
 			/redis|connection refused/i,
 		);
 	});

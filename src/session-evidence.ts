@@ -5,6 +5,7 @@ import {
 	extractMessageText,
 	getAssistantToolCallBlocks,
 	getIsError,
+	getToolCallId,
 	getToolName,
 	isToolCallArgumentsObject,
 } from "./pi-messages.js";
@@ -244,19 +245,73 @@ function validationSuccessItem(msg: AgentMessage): string | undefined {
 	return undefined;
 }
 
-function isValidationSuccess(msg: AgentMessage): boolean {
-	return validationSuccessItem(msg) !== undefined;
+/** Exact operation evidence only: prose and a tool name alone cannot resolve a failure. */
+function validationOperation(
+	messages: AgentMessage[],
+	index: number,
+): string | undefined {
+	const msg = messages[index];
+	if (msg.role === "bashExecution") {
+		const command = (msg as { command?: unknown }).command;
+		return typeof command === "string" && commandLooksLikeValidation(command)
+			? `command:${command.trim()}`
+			: undefined;
+	}
+	if (msg.role !== "toolResult") return undefined;
+	const id = getToolCallId(msg);
+	if (!id) return undefined;
+	const calls = messages
+		.slice(0, index)
+		.flatMap(getAssistantToolCallBlocks)
+		.filter((call) => call.id === id);
+	if (calls.length !== 1) return undefined;
+	const call = calls[0];
+	if (
+		call.name !== getToolName(msg) ||
+		!isToolCallArgumentsObject(call.arguments)
+	)
+		return undefined;
+	if (call.name === "bash") {
+		const command = call.arguments.command;
+		return typeof command === "string" && commandLooksLikeValidation(command)
+			? `command:${command.trim()}`
+			: undefined;
+	}
+	if (!isValidationToolResult(msg)) return undefined;
+	try {
+		return `tool:${call.name}:${JSON.stringify(call.arguments)}`;
+	} catch {
+		return undefined;
+	}
 }
 
 function hasLaterValidationSuccess(
 	messages: AgentMessage[],
 	index: number,
 ): boolean {
-	return messages.slice(index + 1).some((message) => {
-		if (message.role !== "toolResult" && message.role !== "bashExecution") {
+	const operation = validationOperation(messages, index);
+	if (!operation) return false;
+	return messages.some((msg, later) => {
+		if (later <= index || validationOperation(messages, later) !== operation)
 			return false;
+		if (msg.role === "bashExecution") {
+			const result = msg as {
+				cancelled?: boolean;
+				exitCode?: number;
+				output?: string;
+			};
+			return (
+				result.cancelled !== true &&
+				result.exitCode === 0 &&
+				typeof result.output === "string" &&
+				outputLooksSuccessful(result.output)
+			);
 		}
-		return isValidationSuccess(message);
+		return (
+			msg.role === "toolResult" &&
+			!isToolError(msg) &&
+			outputLooksSuccessful(extractTextContent(msg))
+		);
 	});
 }
 

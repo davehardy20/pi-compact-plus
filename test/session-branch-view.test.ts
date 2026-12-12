@@ -321,7 +321,8 @@ describe("session branch view characterization", () => {
 		expect(snapshot.completedWork.join("\n")).toMatch(/session-branch-view/i);
 		expect(snapshot.completedWork.join("\n")).not.toMatch(/authentication/i);
 		expect(snapshot.completedWork.join("\n")).not.toMatch(/Poisoned heading/i);
-		expect(snapshot.currentErrors.join("\n")).not.toMatch(/stale migration/i);
+		// Passing a different check cannot resolve this unmatched migration error.
+		expect(snapshot.currentErrors.join("\n")).toMatch(/stale migration/i);
 		expect(snapshot.constraints).toEqual(["Keep branch view policy-free"]);
 	});
 });

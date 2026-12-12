@@ -234,6 +234,10 @@ Extends `CurrentFocus` with: `completedWork`, `openProblems`, `currentErrors`, `
 
 Convenience wrapper that extracts focus from a `SessionBranchView`'s messages.
 
+### Failure resolution
+
+A later passing check resolves only the identical validation operation: exact command text (apart from outer whitespace), or the same named validation tool with identical recorded arguments. Tool results require a unique matching preceding tool-call ID and tool name; missing/ambiguous evidence retains the failure. Unrelated Git/file errors remain blockers after passing tests. Cancelled, nonzero-exit or contradictory failure/pass output does not resolve it. Existing bounded focus/checkpoint output limits remain.
+
 ### Conversational filler filtering
 
 `isConversationalFiller(text)` filters out short acknowledgments ("ok", "thanks", "done", "will do", etc.) so they don't become objectives.
