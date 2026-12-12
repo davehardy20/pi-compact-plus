@@ -98,7 +98,7 @@ type OverflowVerdict = {
 };
 
 /** Cap on container nodes walked per tool-call payload, so a pathological tool call
- * cannot make key building unbounded. String lengths are O(1), so sibling payload is
+ * bounds value reads; object key enumeration still scales with key count. String lengths are O(1), so sibling payload is
  * always counted until this node cap is reached. Reaching the cap is reported: a partial
  * walk is not a complete key and must not be cached as one. */
 const STRUCTURAL_NODE_BUDGET = 10_000;
@@ -170,13 +170,29 @@ function structuralChars(
 	if (typeof value === "number" || typeof value === "boolean") return 8;
 	if (Array.isArray(value)) {
 		let total = 2;
-		for (const item of value) total += structuralChars(item, walk, depth + 1);
+		for (let index = 0; index < value.length; index++) {
+			if (walk.exhausted || walk.left <= 0) {
+				walk.exhausted = true;
+				break;
+			}
+			total += structuralChars(value[index], walk, depth + 1);
+		}
 		return total;
 	}
 	if (value && typeof value === "object") {
 		let total = 2;
-		for (const [key, item] of Object.entries(value)) {
-			total += key.length + structuralChars(item, walk, depth + 1);
+		for (const key of Object.keys(value)) {
+			if (walk.exhausted || walk.left <= 0) {
+				walk.exhausted = true;
+				break;
+			}
+			total +=
+				key.length +
+				structuralChars(
+					(value as Record<string, unknown>)[key],
+					walk,
+					depth + 1,
+				);
 		}
 		return total;
 	}
@@ -566,7 +582,7 @@ export class CompactionCoordinator {
 			return this.buildSummarizationCutKey(event, ctx);
 		} catch {
 			// Key building walks caller-shaped payload. A getter that throws, or a
-			// prototype that makes Object.entries fail, must not turn a guard pass into
+			// prototype that makes Object.keys fail, must not turn a guard pass into
 			// an unhandled error in a Pi event handler. Retain only a bounded count,
 			// not caller-controlled exception text, and keep measuring without a key.
 			this.state.summarizationKeyFailures = Math.min(

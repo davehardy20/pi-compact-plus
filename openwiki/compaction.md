@@ -335,3 +335,7 @@ npx vitest run test/session-branch-view.test.ts # Branch view projection
 - **Changing summary schema**: Edit `STRUCTURED_SUMMARY_HEADINGS` / `STRUCTURED_SUMMARY_TITLE` / `CRITICAL_HEADINGS` in `src/summary-schema.ts` (single source of truth for prompts, validation, and focus-echo detection). Also update the parallel `SECTION_BODY_LINE_LIMITS` array in `compact.ts` — it is derived positionally from the heading list, so length/order mismatches shift limits onto the wrong sections.
 - **Changing thinking level**: Edit `COMPACT_PLUS_COMPACTION_THINKING_LEVEL` in `compatibility.ts`.
 - **Adding a new compaction mode**: Add to `CompactionMode` type, update `modeSeverity()`, `getModeFromUsage`/`getModeFromTokenUsage`, and the guard cascade.
+
+### Structural key work bounds
+
+Overflow keys stop array element and object property value reads after the 10,000-node or 512-depth budget. Partial keys remain non-cacheable; notice deduplication and later request measurement still work. `Object.keys` enumerates names before bounded value access, so key enumeration/allocation remains proportional to object width. Encountered getter/proxy failures produce only a session-local count, never exception text.
