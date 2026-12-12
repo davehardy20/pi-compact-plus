@@ -265,9 +265,11 @@ if [[ -n "$GIT_STATUS" ]]; then
 fi
 
 echo "==> Running release checks"
-RC_ARGS=()
-[[ "$ALLOW_DIRTY" -eq 1 ]] && RC_ARGS+=("--allow-dirty")
-"$ROOT_DIR/scripts/release-check.sh" "${RC_ARGS[@]}"
+if [[ "$ALLOW_DIRTY" -eq 1 ]]; then
+  "$ROOT_DIR/scripts/release-check.sh" --allow-dirty
+else
+  "$ROOT_DIR/scripts/release-check.sh"
+fi
 
 if [[ -n "$GIT_STATUS" ]]; then
   echo
