@@ -52,7 +52,7 @@ describe("Compact+ telemetry persistence", () => {
 			const persistence = await import("../src/persist.js");
 			const loaded = await persistence.loadTelemetryWithDiagnostics();
 			expect(loaded.issue).toBeNull();
-			expect(loaded.telemetry?.version).toBe(3);
+			expect(loaded.telemetry?.version).toBe(4);
 			const saved = await persistence.saveTelemetryWithDiagnostics({
 				lastCompaction: null,
 				lastFallbackReason: null,
@@ -78,8 +78,8 @@ describe("Compact+ telemetry persistence", () => {
 		expect(result).toEqual({ telemetry: null, issue: null, path: filePath });
 	});
 
-	it("loads valid v1, v2, and v3 telemetry", async () => {
-		for (const version of [1, 2, 3]) {
+	it("loads valid v1 through v4 telemetry", async () => {
+		for (const version of [1, 2, 3, 4]) {
 			const filePath = path.join(makeTempDir(), `telemetry-v${version}.json`);
 			fs.writeFileSync(
 				filePath,
@@ -100,7 +100,7 @@ describe("Compact+ telemetry persistence", () => {
 			expect(result.path).toBe(filePath);
 			expect(result.issue).toBeNull();
 			expect(result.telemetry).toMatchObject({
-				version: 3,
+				version: 4,
 				lastCompaction: null,
 				lastFallbackReason: `fallback-v${version}`,
 				lastInjectedEcho: `echo-v${version}`,
@@ -241,7 +241,7 @@ describe("Compact+ telemetry persistence", () => {
 		expect(result.saved).toBe(true);
 		expect(fs.existsSync(filePath)).toBe(true);
 		expect(JSON.parse(fs.readFileSync(filePath, "utf8"))).toMatchObject({
-			version: 3,
+			version: 4,
 			lastFallbackReason: "fallback",
 			lastInjectedEcho: "echo",
 			lastCompactTime: 123,
@@ -655,7 +655,7 @@ describe("Persisted telemetry schema validation", () => {
 		expect(result.telemetry).toMatchObject({
 			lastCompactTime: 0,
 			lastCompactTokens: 100,
-			version: 3,
+			version: 4,
 		});
 		expect(result.issue).toMatchObject({
 			code: "invalid-schema",
@@ -680,7 +680,7 @@ describe("Persisted telemetry schema validation", () => {
 		expect(result.telemetry).toMatchObject({
 			lastCompactTime: 50,
 			lastCompactTokens: 0,
-			version: 3,
+			version: 4,
 		});
 		expect(result.issue).toMatchObject({
 			code: "invalid-schema",
@@ -705,7 +705,7 @@ describe("Persisted telemetry schema validation", () => {
 		expect(result.telemetry).toMatchObject({
 			lastCompactTime: 0,
 			lastCompactTokens: 0,
-			version: 3,
+			version: 4,
 		});
 		expect(result.issue).toMatchObject({
 			code: "invalid-schema",
@@ -731,7 +731,7 @@ describe("Persisted telemetry schema validation", () => {
 		expect(result.telemetry).toMatchObject({
 			lastFallbackReason: null,
 			lastInjectedEcho: null,
-			version: 3,
+			version: 4,
 		});
 		expect(result.issue).toMatchObject({
 			code: "invalid-schema",
@@ -757,7 +757,7 @@ describe("Persisted telemetry schema validation", () => {
 		expect(result.telemetry).toMatchObject({
 			lastModelKey: null,
 			lastCompactTime: 100,
-			version: 3,
+			version: 4,
 		});
 		expect(result.issue).toMatchObject({
 			code: "invalid-schema",
@@ -782,7 +782,7 @@ describe("Persisted telemetry schema validation", () => {
 		expect(result.telemetry).toMatchObject({
 			lastModelKey: "anthropic/claude-4",
 			lastCompactTime: 100,
-			version: 3,
+			version: 4,
 		});
 		expect(result.issue).toBeNull();
 	});
@@ -804,7 +804,7 @@ describe("Persisted telemetry schema validation", () => {
 		expect(result.telemetry).toMatchObject({
 			lastCompaction: null,
 			lastCompactTime: 100,
-			version: 3,
+			version: 4,
 		});
 		expect(result.issue).toMatchObject({
 			code: "invalid-schema",
@@ -830,7 +830,7 @@ describe("Persisted telemetry schema validation", () => {
 
 		expect(result.telemetry).toMatchObject({
 			lastCompaction: null,
-			version: 3,
+			version: 4,
 		});
 		expect(result.issue).toMatchObject({
 			code: "invalid-schema",
@@ -863,7 +863,7 @@ describe("Persisted telemetry schema validation", () => {
 
 		expect(result.telemetry).toMatchObject({
 			lastCompaction: null,
-			version: 3,
+			version: 4,
 		});
 		expect(result.issue).toMatchObject({
 			code: "invalid-schema",
@@ -896,7 +896,7 @@ describe("Persisted telemetry schema validation", () => {
 
 		expect(result.telemetry).toMatchObject({
 			lastCompaction: null,
-			version: 3,
+			version: 4,
 		});
 		expect(result.issue).toMatchObject({
 			code: "invalid-schema",
@@ -965,7 +965,7 @@ describe("Persisted telemetry schema validation", () => {
 
 		expect(result.telemetry).toMatchObject({
 			lastCompaction: null,
-			version: 3,
+			version: 4,
 		});
 		expect(result.issue).toMatchObject({ code: "invalid-schema" });
 	});
@@ -1012,7 +1012,7 @@ describe("Persisted telemetry schema validation", () => {
 
 		expect(result.issue).toBeNull();
 		expect(result.telemetry).toEqual({
-			version: 3,
+			version: 4,
 			lastCompaction: compaction,
 			lastFallbackReason: "fallback",
 			lastInjectedEcho: "echo",
@@ -1053,7 +1053,7 @@ describe("Persisted telemetry schema validation", () => {
 		const result = await loadTelemetryWithDiagnostics({ filePath });
 
 		expect(result.telemetry).toEqual({
-			version: 3,
+			version: 4,
 			lastCompaction: compaction,
 			lastCompactTime: 123,
 			lastCompactTokens: 0,
@@ -1140,7 +1140,7 @@ describe("Persisted telemetry schema validation", () => {
 		expect(result.telemetry).toMatchObject({
 			lastCompactTime: 0,
 			lastCompactTokens: 100,
-			version: 3,
+			version: 4,
 		});
 		expect(result.issue).toMatchObject({
 			code: "invalid-schema",
@@ -1165,7 +1165,7 @@ describe("Persisted telemetry schema validation", () => {
 		expect(result.telemetry).toMatchObject({
 			lastCompactTime: 100,
 			lastCompactTokens: 0,
-			version: 3,
+			version: 4,
 		});
 		expect(result.issue).toMatchObject({
 			code: "invalid-schema",
@@ -1190,7 +1190,7 @@ describe("Persisted telemetry schema validation", () => {
 		expect(result.telemetry).toMatchObject({
 			lastCompactTime: 100,
 			lastCompactTokens: 0,
-			version: 3,
+			version: 4,
 		});
 		expect(result.issue).toMatchObject({
 			code: "invalid-schema",
@@ -1223,7 +1223,7 @@ describe("Persisted telemetry schema validation", () => {
 
 		expect(result.telemetry).toMatchObject({
 			lastCompaction: null,
-			version: 3,
+			version: 4,
 		});
 		expect(result.issue).toMatchObject({
 			code: "invalid-schema",
@@ -1256,7 +1256,7 @@ describe("Persisted telemetry schema validation", () => {
 
 		expect(result.telemetry).toMatchObject({
 			lastCompaction: null,
-			version: 3,
+			version: 4,
 		});
 		expect(result.issue).toMatchObject({
 			code: "invalid-schema",
@@ -1290,7 +1290,7 @@ describe("Persisted telemetry schema validation", () => {
 
 		expect(result.telemetry).toMatchObject({
 			lastCompaction: null,
-			version: 3,
+			version: 4,
 		});
 		expect(result.issue).toMatchObject({
 			code: "invalid-schema",
@@ -1324,7 +1324,7 @@ describe("Persisted telemetry schema validation", () => {
 
 		expect(result.telemetry).toMatchObject({
 			lastCompaction: null,
-			version: 3,
+			version: 4,
 		});
 		expect(result.issue).toMatchObject({
 			code: "invalid-schema",
@@ -1358,7 +1358,7 @@ describe("Persisted telemetry schema validation", () => {
 
 		expect(result.telemetry).toMatchObject({
 			lastCompaction: null,
-			version: 3,
+			version: 4,
 		});
 		expect(result.issue).toMatchObject({
 			code: "invalid-schema",
@@ -1396,7 +1396,7 @@ describe("Persisted telemetry schema validation", () => {
 
 		expect(result.telemetry).toMatchObject({
 			lastCompaction: null,
-			version: 3,
+			version: 4,
 		});
 		expect(result.issue).toMatchObject({
 			code: "invalid-schema",

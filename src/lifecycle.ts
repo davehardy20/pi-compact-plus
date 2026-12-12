@@ -138,6 +138,7 @@ export function executeCompaction(
 							estimate > 0
 						? estimate
 						: 0;
+			state.bindAdmission(ctx);
 			options?.persist?.();
 			if (options?.sendContinuation) {
 				safeSendContinuation(pi);

@@ -57,6 +57,7 @@ Each metric (percent or tokens) maps to one of four bands:
 ```
 1. disableAutoCompaction                    → return (kill switch; manual compaction still allowed)
 2. isEphemeralHeadlessChild                 → return (headless json/print/rpc mode AND no session file)
+   reconcile admission scope              → clear stale guards and pending callbacks
 3. usage exists AND model exists            → else return
 4. at least one metric available            → if percent===null && tokens===null, return
 5. getModeFromEffectiveUsage()              → mode=null or "checkpoint" → return

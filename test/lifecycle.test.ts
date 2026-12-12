@@ -3,6 +3,8 @@ import { executeCompaction } from "../src/lifecycle.js";
 import { CompactionState } from "../src/state.js";
 
 interface MockCtx {
+	model: { provider: string; id: string };
+	sessionManager: { getSessionId: () => string; getBranch: () => unknown[] };
 	hasUI: boolean;
 	compact: ReturnType<typeof vi.fn>;
 	getContextUsage: ReturnType<typeof vi.fn>;
@@ -19,6 +21,11 @@ function createMockCtx(options?: {
 	contextUsage?: { tokens: number | null; percent: number | null } | undefined;
 }): MockCtx {
 	return {
+		model: { provider: "test", id: "model" },
+		sessionManager: {
+			getSessionId: () => "session",
+			getBranch: () => [{ type: "compaction", id: "saved" }],
+		},
 		hasUI: true,
 		compact: vi.fn(),
 		getContextUsage: vi.fn(() =>

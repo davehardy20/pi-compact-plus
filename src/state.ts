@@ -1,3 +1,9 @@
+import {
+	type AdmissionContext,
+	admissionScopeMatches,
+	type CompactionAdmissionScope,
+	readCompactionAdmissionScope,
+} from "./compaction-admission.js";
 import type { CompactionTiming } from "./compaction-timing.js";
 import type { CompactionVerdict } from "./compaction-verdict.js";
 import { ToolOutputPruningState } from "./tool-output-pruning/state.js";
@@ -17,6 +23,7 @@ export class CompactionState {
 	isCompacting = false;
 	lastTriggerAuto = false;
 	lastCompactTokens = 0;
+	admissionScope: CompactionAdmissionScope | null = null;
 	lastModelKey: string | null = null;
 	lastCompactTurnIndex = -1;
 	/** Latest completed assistant turn awaiting the safe agent_settled boundary. */
@@ -77,6 +84,7 @@ export class CompactionState {
 		this.isCompacting = false;
 		this.lastTriggerAuto = false;
 		this.lastCompactTokens = 0;
+		this.admissionScope = null;
 		this.lastModelKey = null;
 		this.lastCompactTurnIndex = -1;
 		this.pendingAutoCompactTurnIndex = null;
@@ -108,6 +116,7 @@ export class CompactionState {
 			this.selectedMode = null;
 			this.lastTriggerAuto = false;
 			this.lastCompactTokens = 0;
+			this.admissionScope = null;
 			this.lastCompactTurnIndex = -1;
 			this.pendingAutoCompactTurnIndex = null;
 			this.lastCompaction = null;
@@ -131,6 +140,55 @@ export class CompactionState {
 			issue,
 			...this.telemetryPersistenceIssues,
 		].slice(0, 5);
+	}
+
+	restoreAdmission(
+		data: {
+			lastCompactTime: number;
+			lastCompactTokens: number;
+			admissionScope?: CompactionAdmissionScope | null;
+		},
+		ctx: AdmissionContext,
+	): void {
+		this.clearAdmission();
+		if (
+			data.admissionScope &&
+			admissionScopeMatches(data.admissionScope, ctx)
+		) {
+			this.admissionScope = data.admissionScope;
+			this.lastCompactTime = data.lastCompactTime;
+			this.lastCompactTokens = data.lastCompactTokens;
+		}
+	}
+
+	/** Completion estimates may seed guards only for an actual active checkpoint. */
+	bindAdmission(ctx: AdmissionContext): void {
+		const scope = readCompactionAdmissionScope(ctx);
+		if (scope) this.admissionScope = scope;
+		else this.clearAdmission();
+	}
+
+	reconcileAdmission(ctx: AdmissionContext): void {
+		if (
+			this.admissionScope &&
+			!admissionScopeMatches(this.admissionScope, ctx)
+		) {
+			this.clearAdmission();
+			// A completion callback from the old branch cannot restore its baseline.
+			this.invalidateCompactionCallbacks();
+			this.isCompacting = false;
+			this.selectedMode = null;
+			this.lastTriggerAuto = false;
+			this.pendingAutoCompactTurnIndex = null;
+			this.clearPendingCompaction();
+		}
+	}
+
+	private clearAdmission(): void {
+		this.admissionScope = null;
+		this.lastCompactTime = 0;
+		this.lastCompactTokens = 0;
+		this.lastCompactTurnIndex = -1;
 	}
 
 	clearPendingCompaction(): void {

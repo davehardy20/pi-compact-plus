@@ -227,7 +227,12 @@ async function loadTelemetryAt(
 
 		const data = parsed as Record<string, unknown>;
 		const version = data.version;
-		if (version !== 1 && version !== 2 && version !== PERSIST_VERSION) {
+		if (
+			version !== 1 &&
+			version !== 2 &&
+			version !== 3 &&
+			version !== PERSIST_VERSION
+		) {
 			return {
 				telemetry: null,
 				issue: buildIssue(
