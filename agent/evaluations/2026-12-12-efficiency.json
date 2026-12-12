@@ -1,0 +1,303 @@
+{
+  "method": "Synthetic development fixtures, real locked Pi SDK request builders, scripted in-process replies. Observed local monotonic phases include helper rendering/dispatch/result work. Chars/4 of serialized context is only a size estimate, not billed tokens. Draft generation only; host save is not exercised except the intermediate repeated-memory fixture.",
+  "limits": "Initial soft targets 3200/1800 are not measured optima. Scripted oracle retention is a plumbing/normalization check, not evidence of model semantic quality or provider speed. Timings vary per local run.",
+  "providerLatencyMs": null,
+  "providerCost": null,
+  "providerCacheReuse": null,
+  "semanticQualityChange": null,
+  "networkAttempts": 0,
+  "rows": [
+    {
+      "fixture": "login-redirect",
+      "mode": "standard",
+      "split": false,
+      "scenario": "ordinary",
+      "requests": [
+        {
+          "renderedJsonBytes": 8115,
+          "serializedCharsDiv4Estimate": 2027,
+          "explicitMaxTokens": null
+        }
+      ],
+      "observedStreamCallsAllAttempts": 1,
+      "latestAttemptTiming": {
+        "path": "custom",
+        "generation": "draft-ready",
+        "commit": "pending",
+        "totalMs": 4.620125000000002,
+        "phases": {
+          "preparation": 3.396667000000008,
+          "auth": 0.006916999999987183,
+          "summary": 0.1423340000000053,
+          "validation": 0.5304999999999893
+        },
+        "helperCalls": 1,
+        "streamCalls": 1,
+        "budgetCaptures": 2
+      },
+      "scriptedOutputChars": 28159,
+      "acceptedOutputChars": 3781,
+      "normalizationCharsRemoved": 24378,
+      "prioritizedOracleFactsRetained": 5,
+      "scriptedDelayMs": 0
+    },
+    {
+      "fixture": "login-redirect",
+      "mode": "hard",
+      "split": true,
+      "scenario": "ordinary",
+      "requests": [
+        {
+          "renderedJsonBytes": 8547,
+          "serializedCharsDiv4Estimate": 2134,
+          "explicitMaxTokens": null
+        }
+      ],
+      "observedStreamCallsAllAttempts": 1,
+      "latestAttemptTiming": {
+        "path": "custom",
+        "generation": "draft-ready",
+        "commit": "pending",
+        "totalMs": 0.5187909999999931,
+        "phases": {
+          "preparation": 0.32291600000002063,
+          "auth": 0.0009579999999971278,
+          "summary": 0.042833000000001675,
+          "validation": 0.11212500000002024
+        },
+        "helperCalls": 1,
+        "streamCalls": 1,
+        "budgetCaptures": 2
+      },
+      "scriptedOutputChars": 28159,
+      "acceptedOutputChars": 3781,
+      "normalizationCharsRemoved": 24378,
+      "prioritizedOracleFactsRetained": 5,
+      "scriptedDelayMs": 0
+    },
+    {
+      "fixture": "parser-diagnostics",
+      "mode": "standard",
+      "split": false,
+      "scenario": "ordinary",
+      "requests": [
+        {
+          "renderedJsonBytes": 8267,
+          "serializedCharsDiv4Estimate": 2065,
+          "explicitMaxTokens": null
+        }
+      ],
+      "observedStreamCallsAllAttempts": 1,
+      "latestAttemptTiming": {
+        "path": "custom",
+        "generation": "draft-ready",
+        "commit": "pending",
+        "totalMs": 0.31091599999999175,
+        "phases": {
+          "preparation": 0.12725000000000364,
+          "auth": 0.0015829999999823485,
+          "summary": 0.04058299999999804,
+          "validation": 0.11470800000000736
+        },
+        "helperCalls": 1,
+        "streamCalls": 1,
+        "budgetCaptures": 2
+      },
+      "scriptedOutputChars": 28259,
+      "acceptedOutputChars": 3881,
+      "normalizationCharsRemoved": 24378,
+      "prioritizedOracleFactsRetained": 5,
+      "scriptedDelayMs": 0
+    },
+    {
+      "fixture": "parser-diagnostics",
+      "mode": "hard",
+      "split": true,
+      "scenario": "ordinary",
+      "requests": [
+        {
+          "renderedJsonBytes": 8699,
+          "serializedCharsDiv4Estimate": 2172,
+          "explicitMaxTokens": null
+        }
+      ],
+      "observedStreamCallsAllAttempts": 1,
+      "latestAttemptTiming": {
+        "path": "custom",
+        "generation": "draft-ready",
+        "commit": "pending",
+        "totalMs": 0.27233300000000327,
+        "phases": {
+          "preparation": 0.11854099999999335,
+          "auth": 0.0014999999999929514,
+          "summary": 0.029624999999981583,
+          "validation": 0.10299999999998022
+        },
+        "helperCalls": 1,
+        "streamCalls": 1,
+        "budgetCaptures": 2
+      },
+      "scriptedOutputChars": 28259,
+      "acceptedOutputChars": 3881,
+      "normalizationCharsRemoved": 24378,
+      "prioritizedOracleFactsRetained": 5,
+      "scriptedDelayMs": 0
+    },
+    {
+      "fixture": "storage-safety",
+      "mode": "standard",
+      "split": false,
+      "scenario": "ordinary",
+      "requests": [
+        {
+          "renderedJsonBytes": 8227,
+          "serializedCharsDiv4Estimate": 2055,
+          "explicitMaxTokens": null
+        }
+      ],
+      "observedStreamCallsAllAttempts": 1,
+      "latestAttemptTiming": {
+        "path": "custom",
+        "generation": "draft-ready",
+        "commit": "pending",
+        "totalMs": 0.2558750000000032,
+        "phases": {
+          "preparation": 0.09887500000002092,
+          "auth": 0.0006659999999953925,
+          "summary": 0.028250000000014097,
+          "validation": 0.10670900000002348
+        },
+        "helperCalls": 1,
+        "streamCalls": 1,
+        "budgetCaptures": 2
+      },
+      "scriptedOutputChars": 28241,
+      "acceptedOutputChars": 3863,
+      "normalizationCharsRemoved": 24378,
+      "prioritizedOracleFactsRetained": 5,
+      "scriptedDelayMs": 0
+    },
+    {
+      "fixture": "storage-safety",
+      "mode": "hard",
+      "split": true,
+      "scenario": "ordinary",
+      "requests": [
+        {
+          "renderedJsonBytes": 8659,
+          "serializedCharsDiv4Estimate": 2162,
+          "explicitMaxTokens": null
+        }
+      ],
+      "observedStreamCallsAllAttempts": 1,
+      "latestAttemptTiming": {
+        "path": "custom",
+        "generation": "draft-ready",
+        "commit": "pending",
+        "totalMs": 0.2367089999999905,
+        "phases": {
+          "preparation": 0.08620799999999917,
+          "auth": 0.0006250000000136424,
+          "summary": 0.025874999999984993,
+          "validation": 0.10566699999998264
+        },
+        "helperCalls": 1,
+        "streamCalls": 1,
+        "budgetCaptures": 2
+      },
+      "scriptedOutputChars": 28241,
+      "acceptedOutputChars": 3863,
+      "normalizationCharsRemoved": 24378,
+      "prioritizedOracleFactsRetained": 5,
+      "scriptedDelayMs": 0
+    },
+    {
+      "fixture": "login-redirect",
+      "mode": "standard",
+      "split": false,
+      "scenario": "repeated",
+      "requests": [
+        {
+          "renderedJsonBytes": 8115,
+          "serializedCharsDiv4Estimate": 2027,
+          "explicitMaxTokens": null
+        },
+        {
+          "renderedJsonBytes": 10852,
+          "serializedCharsDiv4Estimate": 2705,
+          "explicitMaxTokens": null
+        }
+      ],
+      "observedStreamCallsAllAttempts": 2,
+      "latestAttemptTiming": {
+        "path": "custom",
+        "generation": "draft-ready",
+        "commit": "pending",
+        "totalMs": 0.20041600000001836,
+        "phases": {
+          "preparation": 0.07250000000001933,
+          "auth": 0.0005830000000059954,
+          "summary": 0.026082999999999856,
+          "validation": 0.08558400000001143
+        },
+        "helperCalls": 1,
+        "streamCalls": 1,
+        "budgetCaptures": 2
+      },
+      "scriptedOutputChars": 28159,
+      "acceptedOutputChars": 3781,
+      "normalizationCharsRemoved": 24378,
+      "prioritizedOracleFactsRetained": 5,
+      "scriptedDelayMs": 0
+    },
+    {
+      "fixture": "parser-diagnostics",
+      "mode": "standard",
+      "split": false,
+      "scenario": "recovery",
+      "requests": [
+        {
+          "renderedJsonBytes": 197519,
+          "serializedCharsDiv4Estimate": 49378,
+          "explicitMaxTokens": null
+        },
+        {
+          "renderedJsonBytes": 131877,
+          "serializedCharsDiv4Estimate": 32969,
+          "explicitMaxTokens": null
+        },
+        {
+          "renderedJsonBytes": 67154,
+          "serializedCharsDiv4Estimate": 16788,
+          "explicitMaxTokens": null
+        },
+        {
+          "renderedJsonBytes": 5899,
+          "serializedCharsDiv4Estimate": 1474,
+          "explicitMaxTokens": null
+        }
+      ],
+      "observedStreamCallsAllAttempts": 4,
+      "latestAttemptTiming": {
+        "path": "custom",
+        "generation": "draft-ready",
+        "commit": "pending",
+        "totalMs": 3.1208330000000046,
+        "phases": {
+          "preparation": 0.8887509999999565,
+          "auth": 0.0036670000000071923,
+          "summary": 0.7712499999999807,
+          "validation": 0.05337400000004777
+        },
+        "helperCalls": 4,
+        "streamCalls": 4,
+        "budgetCaptures": 9
+      },
+      "scriptedOutputChars": 1022,
+      "acceptedOutputChars": 1022,
+      "normalizationCharsRemoved": 0,
+      "prioritizedOracleFactsRetained": 5,
+      "scriptedDelayMs": 0
+    }
+  ]
+}
