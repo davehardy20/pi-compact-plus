@@ -168,3 +168,5 @@
 | Change CI checks | `.github/workflows/pr-checks-node.yml` | — | — |
 
 `src/tool-output-pruning/request-plan.ts`: finite complete-flush request preflight; `test/pruning-chunk-plan.test.ts` covers large sets, budgets, freshness, failure and reload.
+
+`scripts/evaluate-compaction.mjs` and `test/fixtures/compaction-evaluation.json`: offline synthetic request/timing/normalization evaluation, with policy and retention checks in `test/compaction-evaluation.test.ts`.

@@ -347,3 +347,23 @@ Verified custom history requests set `previousSummaryRendering: "sdk"`: Pi rende
 ### Cooldown and retry backoff
 
 Successful saves/completion start the full configured cooldown at observation time, regardless of generation duration. `lastCompaction.timestamp` remains historical trigger time. Failed/declined attempts use the same duration as a separate session-only backoff measured from attempt start; a failure taking longer than that interval adds no new delay. Status distinguishes success cooldown and attempt backoff. Session/model/branch invalidation clears stale backoff along with admission controls; only matching checkpoint provenance restores successful controls.
+
+### Soft generation targets and offline evaluation
+
+Summary instructions ask for about **3,200 estimated tokens or fewer in standard
+mode** and **1,800 in hard mode**. These are initial soft policy choices, not measured
+optima or transport caps. The 13-section schema, SDK output policy and existing
+4,000-token acceptance / 3,200-token normalization limits remain unchanged. Latest
+task, active constraints, exact files, unresolved failures and next step take priority;
+obsolete/repetitive history should be shortened first.
+
+Run `npm run build`, then `node scripts/evaluate-compaction.mjs` for a synthetic,
+offline report using real locked SDK request builders and scripted replies. It covers
+ordinary, hard/split, repeated memory and output-cap recovery, asserts input inclusion
+and prioritized oracle fact retention, and records request JSON bytes, serialized
+chars/4 estimates, observed helper/stream calls, local monotonic phases and normalization
+loss. Scripted oracle retention tests plumbing; it cannot establish model semantic
+quality. Timings are local observations with zero scripted delay, not provider latency.
+Provider cost/cache/semantic benefit are explicitly unavailable. Generation reports
+remain distinct from host save confirmation. See the tracked December 12 evaluation
+artifacts under `agent/evaluations/` and `test/fixtures/compaction-evaluation.json`.

@@ -1,0 +1,29 @@
+[
+	{
+		"id": "login-redirect",
+		"oldTask": "Deploy the retired service.",
+		"objective": "Repair login instead of deploying the retired service.",
+		"constraint": "Do not deploy to production.",
+		"file": "src/auth.ts",
+		"error": "Permission denied while pushing the repair branch.",
+		"next": "Inspect login redirects and report the Git permission failure."
+	},
+	{
+		"id": "parser-diagnostics",
+		"oldTask": "Rewrite the CSV parser.",
+		"objective": "Preserve empty UTF-8 fields and repair parser diagnostics.",
+		"constraint": "Keep existing CSV column order and empty fields.",
+		"file": "src/parser.ts",
+		"error": "error TS2339: Property diagnostic does not exist on ParseResult.",
+		"next": "Inspect ParseResult typing before changing parser behavior."
+	},
+	{
+		"id": "storage-safety",
+		"oldTask": "Rebuild the SQLite schema.",
+		"objective": "Inspect migration lock ownership before attempting another migration.",
+		"constraint": "Keep existing data; do not reset the schema.",
+		"file": "src/migrations.ts",
+		"error": "SQLITE_BUSY: database is locked by the migration owner.",
+		"next": "Identify the lock owner and preserve the existing database."
+	}
+]

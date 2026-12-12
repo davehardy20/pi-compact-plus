@@ -203,3 +203,16 @@ After installing from a local checkout or package update, run `/compact-plus-sta
 - **Check lockfile sync** if you changed `package.json`: `npm install` and commit the lockfile.
 - **Run lint** before opening a PR: `npm run lint` is already a required CI step.
 - **Test fixtures are load-bearing.** Focus-echo goldens and characterization tests lock in pre-refactor behavior. Changing source that affects their output requires updating fixtures with documented rationale.
+
+## Offline efficiency evaluation
+
+After `npm run build`, run `node scripts/evaluate-compaction.mjs` (optional stdout
+redirection to a chosen report file). No provider credentials or user telemetry are
+read. The script installs a rejecting fetch guard and supplies an in-process stream.
+Eight varied synthetic cases exercise current SDK request construction, soft targets,
+normalization, repeated memory and recovery. It fails on missing prioritized facts,
+invalid canonical summaries, lost input evidence or unexpected network attempts.
+Recorded timings vary locally; scripted output is not a semantic-model benchmark.
+`test/compaction-evaluation.test.ts` pins soft policy/schema and oversized normalization
+retention independently of built dist. Existing transport-cap, recovery and historical
+SDK suites remain required; the evaluation does not replace those gates.

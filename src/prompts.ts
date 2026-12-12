@@ -8,6 +8,12 @@ import type {
 	SummaryInstructionOptions,
 } from "./types.js";
 
+/** Initial soft policy choices; provider/semantic optima remain unmeasured. */
+export const SOFT_SUMMARY_TARGET_TOKENS = Object.freeze({
+	standard: 3200,
+	hard: 1800,
+});
+
 /** Escape prompt delimiters that could break out of XML-like framing. */
 function escapePromptData(value: string): string {
 	return value.replace(
@@ -173,6 +179,7 @@ export function buildSummaryInstructions(
 		`- Set Current Objective: ${OBJECTIVE_RESOLUTION_RULE}`,
 		"- Use None for optional sections without facts; always fill Objective, Task State, Next Best Step, and Continuity Instruction.",
 		"- Explicitly list failed attempts and why they failed.",
+		`- Aim for ${isHard ? SOFT_SUMMARY_TARGET_TOKENS.hard : SOFT_SUMMARY_TARGET_TOKENS.standard} estimated tokens or fewer. This is a soft target, not a truncation instruction. Preserve the latest task, active constraints, exact file references, unresolved failures, and next step before historical detail. Shorten obsolete or repetitive history first.`,
 		"- Link dependent decisions in the Dependency Chain section.",
 		hardInstructions,
 		...continuityGuidance,
