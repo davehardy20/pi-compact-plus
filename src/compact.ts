@@ -840,6 +840,7 @@ async function executeCustomCompaction(
 								: focus,
 							{
 								previousSummary: actualPreparation.previousSummary,
+								previousSummaryRendering: "sdk",
 								customInstructions: intent?.customInstructions,
 								isSplitTurn: actualPreparation.isSplitTurn,
 								turnPrefixCount:

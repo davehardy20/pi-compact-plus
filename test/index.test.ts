@@ -1409,7 +1409,10 @@ describe("@davehardy20/pi-compact-plus", () => {
 		const helperPrompt = compactMock.mock.calls[0]?.[4] as string;
 		expect(helperPrompt).toContain("Objective: repair login instead.");
 		expect(helperPrompt.match(/^<current-focus>$/gm)).toHaveLength(1);
-		expect(helperPrompt).toContain("Deploy the retired service.");
+		expect(helperPrompt).not.toContain("Deploy the retired service.");
+		expect(
+			vi.mocked(piCore.compact).mock.calls[0]?.[0].previousSummary,
+		).toContain("Deploy the retired service.");
 		expect(helperPrompt).not.toContain(
 			"Objective: deploy the retired service.",
 		);
