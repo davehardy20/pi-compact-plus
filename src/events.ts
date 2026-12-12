@@ -157,6 +157,10 @@ export function registerCompactPlusEventHandlers(
 		await compactionCoordinator.onSessionCompact(event, ctx);
 	});
 
+	pi.on("session_compact_failed", () => {
+		state.rejectPendingTiming();
+	});
+
 	pi.on("session_before_tree", async (event, _ctx) => {
 		invalidateAutoCandidate();
 		const branchView = createSessionBranchView(

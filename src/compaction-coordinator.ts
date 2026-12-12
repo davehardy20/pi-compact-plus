@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type {
 	BoundaryResult,
@@ -20,6 +21,10 @@ import {
 } from "./compaction-freshness.js";
 import { extractTriggerFocus } from "./compaction-intent.js";
 import {
+	CompactionTimingRecorder,
+	nativeCompactionTiming,
+} from "./compaction-timing.js";
+import {
 	type CompactionVerdict,
 	type CompactionVerdictEvidence,
 	type CompactionVerdictKind,
@@ -33,9 +38,7 @@ import {
 } from "./compatibility.js";
 import { buildPersistedFocusEcho } from "./focus-echo/index.js";
 import { type ExtensionEventContext, executeCompaction } from "./lifecycle.js";
-import { isAssistantMessage } from "./pi-messages.js";
 import { getModeFromEffectiveUsage, modelKey } from "./policy.js";
-import { extractTextContent } from "./session-evidence.js";
 import { currentProjectedMessages } from "./session-projection.js";
 import type { CompactPlusThresholdSettings } from "./settings.js";
 import type { CompactionState } from "./state.js";
@@ -212,6 +215,7 @@ export interface CompactionCoordinatorOptions {
 	disableAutoCompaction?: boolean;
 	/** Allow bounded recovery on the SDK compaction hook, not the turn boundary. */
 	enableCompactionRecovery?: boolean;
+	monotonicNow?: () => number;
 }
 
 export class CompactionCoordinator {
@@ -232,6 +236,8 @@ export class CompactionCoordinator {
 	private manualAttemptInFlight = false;
 	/** Epoch that bypass belongs to, so it cannot outlive a session transition. */
 	private manualAttemptEpoch = -1;
+	private timingAttempt = 0;
+	private readonly monotonicNow: () => number;
 
 	constructor({
 		state,
@@ -241,6 +247,7 @@ export class CompactionCoordinator {
 		persistTelemetrySnapshot,
 		disableAutoCompaction = false,
 		enableCompactionRecovery = false,
+		monotonicNow = () => performance.now(),
 	}: CompactionCoordinatorOptions) {
 		this.state = state;
 		this.pi = pi;
@@ -249,6 +256,7 @@ export class CompactionCoordinator {
 		this.persistTelemetrySnapshot = persistTelemetrySnapshot;
 		this.disableAutoCompaction = disableAutoCompaction;
 		this.enableCompactionRecovery = enableCompactionRecovery;
+		this.monotonicNow = monotonicNow;
 	}
 
 	/** Guard state is session-scoped, so it resets with the session. */
@@ -257,6 +265,7 @@ export class CompactionCoordinator {
 		this.overflowNoticeKey = null;
 		this.manualAttemptInFlight = false;
 		this.manualAttemptEpoch = -1;
+		this.timingAttempt++;
 	}
 
 	/**
@@ -976,7 +985,7 @@ export class CompactionCoordinator {
 			const marker = randomUUID();
 			this.state.pendingBoundaryMarker = marker;
 			this.state.lastCompactTurnIndex = event.turnIndex;
-			return {
+			const result: BoundaryResult = {
 				entries: [
 					{
 						type: "compaction",
@@ -990,6 +999,17 @@ export class CompactionCoordinator {
 					},
 				],
 			};
+			const timing = this.state.pendingTiming;
+			if (timing && result.entries?.[0]?.type === "compaction") {
+				// The native boundary writer owns tokensBefore; it is not a draft field.
+				try {
+					timing.tokensBefore = null;
+					timing.details = structuredClone(result.entries[0].details);
+				} catch {
+					this.state.rejectPendingTiming();
+				}
+			}
+			return result;
 		} catch {
 			if (this.state.currentCompactionEpoch === epoch) {
 				this.state.clearPendingCompaction();
@@ -1072,6 +1092,9 @@ export class CompactionCoordinator {
 		nativeFallbackAvailable = true,
 		boundary?: { projected: AgentMessage[]; isCurrent: () => boolean },
 	): Promise<SessionBeforeCompactResultLike | undefined> {
+		const timingAttempt = ++this.timingAttempt;
+		this.state.lastAttemptTiming = null;
+		this.state.pendingTiming = null;
 		// A new SDK hook supersedes any recovery draft Pi did not confirm.
 		this.state.pendingRecovery = null;
 		// Only the attempt a manual command started bypasses the notice dedupe, and only
@@ -1084,6 +1107,7 @@ export class CompactionCoordinator {
 		const mode = this.state.selectedMode;
 
 		if (!mode) {
+			this.state.lastAttemptTiming = nativeCompactionTiming();
 			return await this.guardNativeSummarizationRequest(
 				event,
 				ctx,
@@ -1129,11 +1153,7 @@ export class CompactionCoordinator {
 		const triggerReason = this.state.lastTriggerAuto
 			? `auto at ${this.thresholdSettings.thresholdMode} threshold`
 			: `manual /compact-plus ${mode}`;
-		const previousSummaryPresent = event.preparation.messagesToSummarize.some(
-			(m) =>
-				isAssistantMessage(m) &&
-				extractTextContent(m).includes("Compaction Summary"),
-		);
+		const previousSummaryPresent = Boolean(event.preparation.previousSummary);
 
 		const telemetryBase: CompactionTelemetry = {
 			mode: mode === "standard" || mode === "hard" ? mode : "standard",
@@ -1154,6 +1174,7 @@ export class CompactionCoordinator {
 		};
 
 		if (compatibility.executionPath === "native-fallback") {
+			this.state.lastAttemptTiming = nativeCompactionTiming();
 			// Deferring is still sending the same payload. Measure before recording why, so the
 			// headroom case needs no second write: the persisted telemetry already carries the
 			// reason the deferral settled on.
@@ -1293,6 +1314,7 @@ export class CompactionCoordinator {
 			compatibility,
 			event.signal,
 			{
+				timing: new CompactionTimingRecorder(this.monotonicNow),
 				projected,
 				customInstructions,
 				isCurrent,
@@ -1302,6 +1324,8 @@ export class CompactionCoordinator {
 			},
 		);
 		if (this.state.currentCompactionEpoch !== epoch) return { cancel: true };
+		if (this.timingAttempt === timingAttempt)
+			this.state.lastAttemptTiming = attempt.timing ?? null;
 		if (event.signal?.aborted || ctx.signal?.aborted) {
 			return this.cancelAbortedCompaction(telemetryBase.usageTokensAtTrigger);
 		}
@@ -1336,6 +1360,10 @@ export class CompactionCoordinator {
 		}
 
 		if (attempt.result) {
+			const timingMarker =
+				attempt.timing && this.timingAttempt === timingAttempt
+					? randomUUID()
+					: null;
 			const telemetry = {
 				...telemetryBase,
 				classifiedCounts: attempt.classifiedCounts,
@@ -1371,7 +1399,7 @@ export class CompactionCoordinator {
 					return cancelCustom("compaction context changed");
 			}
 
-			return {
+			const response = {
 				compaction: {
 					...attempt.result,
 					details: {
@@ -1388,9 +1416,28 @@ export class CompactionCoordinator {
 						thinkingLevel: telemetryBase.thinkingLevel,
 						compatibilityReason: telemetryBase.compatibilityReason,
 						...(recoveryMarker ? { compactPlusRecovery: recoveryMarker } : {}),
+						...(timingMarker ? { compactPlusTiming: timingMarker } : {}),
 					},
 				},
 			};
+			if (timingMarker) {
+				try {
+					const payload = structuredClone(response.compaction);
+					this.state.pendingTiming = {
+						marker: timingMarker,
+						sessionId,
+						summary: payload.summary,
+						firstKeptEntryId: payload.firstKeptEntryId,
+						tokensBefore: payload.tokensBefore,
+						usage: payload.usage,
+						details: payload.details,
+					};
+				} catch {
+					// Observation failure cannot reject an otherwise valid compaction.
+					this.state.rejectPendingTiming();
+				}
+			}
+			return response;
 		}
 
 		const deferralReason =
@@ -1507,6 +1554,35 @@ export class CompactionCoordinator {
 		event: SessionCompactEvent,
 		ctx: ExtensionEventContext,
 	): Promise<void> {
+		const observed = this.state.pendingTiming;
+		if (observed && this.state.lastAttemptTiming?.commit === "pending") {
+			let confirmed = false;
+			try {
+				const latest = [...ctx.sessionManager.getBranch()]
+					.reverse()
+					.find((candidate) => candidate.type === "compaction");
+				confirmed =
+					event.fromExtension &&
+					ctx.sessionManager.getSessionId() === observed.sessionId &&
+					latest?.type === "compaction" &&
+					latest.summary === observed.summary &&
+					latest.firstKeptEntryId === observed.firstKeptEntryId &&
+					(observed.tokensBefore === null
+						? Number.isSafeInteger(latest.tokensBefore) &&
+							latest.tokensBefore >= 0
+						: latest.tokensBefore === observed.tokensBefore) &&
+					isDeepStrictEqual(latest.usage, observed.usage) &&
+					isDeepStrictEqual(latest.details, observed.details) &&
+					(latest.details as { compactPlusTiming?: unknown } | undefined)
+						?.compactPlusTiming === observed.marker;
+			} catch {
+				// Diagnostic failure never changes whether Pi saved the entry.
+			}
+			this.state.lastAttemptTiming = Object.freeze({
+				...this.state.lastAttemptTiming,
+				commit: confirmed ? "confirmed" : "unconfirmed",
+			});
+		}
 		let pending = this.state.pendingCompaction;
 		let entry = event.compactionEntry;
 		const recovery = this.state.pendingRecovery;

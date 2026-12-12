@@ -7,6 +7,7 @@ import {
 	snapshotRecoveryInputs,
 	spendRecoveryText as spendText,
 } from "./compaction-recovery-evidence.js";
+import type { CompactionTimingRecorder } from "./compaction-timing.js";
 import {
 	getAssistantIdBearingToolCallBlocks,
 	getToolCallId,
@@ -125,6 +126,7 @@ function aggregateUsage(usages: Array<Usage | undefined>): Usage | undefined {
 }
 
 interface RecoveryOptions {
+	timing?: CompactionTimingRecorder;
 	preparation: Preparation;
 	projected?: AgentMessage[];
 	model: SummaryModel;
@@ -245,14 +247,19 @@ async function runRecovery(
 			rejectedRequestTokens === undefined ? MAX_PARTIALS : MAX_PARTIALS - 1;
 		const measure = async (messages: AgentMessage[], instructions: string) => {
 			if (!current()) return undefined;
-			const result = await measureSummaryRequestTokens({
-				messages,
-				model: options.model,
-				reserveTokens: original.settings.reserveTokens,
-				thinkingLevel: options.thinkingLevel,
-				signal: options.signal,
-				customInstructions: instructions,
-			});
+			if (options.timing) options.timing.budgetCaptures++;
+			const capture = () =>
+				measureSummaryRequestTokens({
+					messages,
+					model: options.model,
+					reserveTokens: original.settings.reserveTokens,
+					thinkingLevel: options.thinkingLevel,
+					signal: options.signal,
+					customInstructions: instructions,
+				});
+			const result = options.timing
+				? await options.timing.measure("preparation", capture)
+				: await capture();
 			return current() ? result : undefined;
 		};
 		// Each wrapper is nonempty user text: Pi's captured chars/4 estimate

@@ -29,6 +29,7 @@
 | File | Ownership | Change-entrypoint for |
 |---|---|---|
 | `compaction-coordinator.ts` | Manual/auto compaction orchestration; guard cascade; telemetry | New auto-compaction guards; telemetry fields; trigger logic |
+| `compaction-timing.ts` | Session-local monotonic generation phases and request-boundary counts | Timing labels/semantics; never persisted |
 | `lifecycle.ts` | `executeCompaction` — unified lifecycle for manual+auto | onComplete/onError behavior; continuation prompt |
 | `boundary-preparation.ts` | Build a native turn-boundary draft from Pi's authoritative projection/cut policy | Retained IDs; projected memory; system-state ownership |
 | `session-projection.ts` | Read Pi's active projected messages | Context edits; empty projections; retained intent |

@@ -341,6 +341,47 @@ async function runBoundary(f: ReturnType<typeof fixture>) {
 	return f.pi.events.get("turn_end")?.[0]?.(f.event, f.ctx);
 }
 
+it.each(["unchanged", "details", "usage", "negative-tokens", "rejected"])(
+	"observes actual boundary saves separately from generation (%s)",
+	async (kind) => {
+		const f = fixture();
+		const result = (await runBoundary(f)) as {
+			entries: CompactionEntryDraft[];
+		};
+		const draft = result.entries[0];
+		expect(f.state.lastAttemptTiming).toMatchObject({
+			generation: "draft-ready",
+			commit: "pending",
+		});
+		if (kind !== "rejected") {
+			const details =
+				kind === "details"
+					? { ...(draft.details as object), changedByLaterHook: true }
+					: draft.details;
+			const usage =
+				kind === "usage"
+					? { ...assistant("fixture").usage, input: 999 }
+					: draft.usage;
+			// Pi computes this field at the native writer, not from the draft.
+			f.session.appendCompaction(
+				draft.summary,
+				draft.firstKeptEntryId,
+				kind === "negative-tokens" ? -1 : 160_123,
+				details,
+				true,
+				usage,
+			);
+		}
+		await f.pi.events.get("turn_start")?.[0]?.(
+			{ type: "turn_start", turnIndex: 2, timestamp: 4 },
+			f.ctx,
+		);
+		expect(f.state.lastAttemptTiming?.commit).toBe(
+			kind === "unchanged" ? "confirmed" : "unconfirmed",
+		);
+	},
+);
+
 /** The manual/SDK compaction hook, as Pi hands it a threshold trigger. */
 async function runCustomHook(f: ReturnType<typeof fixture>) {
 	const projection = f.session.buildSessionProjection();

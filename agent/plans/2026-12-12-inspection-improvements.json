@@ -1,0 +1,230 @@
+{
+  "template": "feature",
+  "name": "Compact+ inspection fixes and efficiency improvements",
+  "sections": {
+    "execution_profile": {
+      "mode": "single-foreground",
+      "review": "independent read-only sessions for plan and each code slice",
+      "closeoutOwner": "root"
+    },
+    "context": "Dave explicitly approved all suggested work from agent/inspections/2026-12-12/report.md: the initial timing slice, F1-F7 and subsequently D1-D4. Baseline69a47c20 on master; existing inspection artifacts are owned by this task. Broad approval includes commits, ordinary feature pushes, private/public repo PRs to the existing origin and merges after validation/review; no npm release, deployment, live model trial or installed-profile change. Continuous compaction, pi-background-presave and the deferred SDK handoff/PR99 remain parked. Implement entirely in this extension against pinned Pi1.7 plus supported historical compatibility fixtures.",
+    "approach": "Use sequential independently passing PR slices; implementation remains single foreground, with separate read-only planning and code reviewers. Inspect/treat the audit as hypotheses until each red regression proves the issue. Submit only after independent plan review; incorporate findings before implementation. Each slice: feature branch from merged master, meaningful red regression, minimal production fix, relevant docs, focused checks then full lint/typecheck/test/build/offline path/package/audit contract, independent code review of exact commit with fixes, ordinary push/PR, observe fresh CI/review/threads, squash merge using existing user approval and update master/Seeds/evidence. Never force push, bypass protections or relax checks. Preserve initial report as historical evidence; update probe behavior as fixes invalidate old defect assertions. Keep PR ranges bounded and split further if necessary. D1-D4 follow the F fixes except observational timing foundation first. Persistence changes need reviewed migration and privacy guarantees. Paid provider timings and semantic model improvement stay unknown without separately coordinated trial; offline runner must label scripted delays and estimates truthfully.",
+    "alternatives": [
+      {
+        "name": "One broad rewrite or background host integration",
+        "rejected_because": "Unnecessary for the requested fixes and would revive explicitly parked work."
+      },
+      {
+        "name": "Lower hard output caps to force speed",
+        "rejected_because": "Truncated summaries can cause extra recovery and lose facts; start with a soft target and measurements."
+      },
+      {
+        "name": "Discard older pending pruning records solely to satisfy32input limit",
+        "rejected_because": "Preserve useful bounded pending retention; use bounded atomic sequential chunks instead."
+      }
+    ],
+    "steps": [
+      {
+        "title": "Add session-local compaction timings and correct prior-summary diagnostics",
+        "type": "task",
+        "priority": 1,
+        "labels": [
+          "inspection-follow-up",
+          "pr-first",
+          "slice-1"
+        ],
+        "blocks": [
+          2
+        ]
+      },
+      {
+        "title": "Scope restored compaction admission state to its session and checkpoint",
+        "type": "task",
+        "priority": 1,
+        "labels": [
+          "inspection-follow-up",
+          "pr-first",
+          "slice-2"
+        ],
+        "blocks": [
+          3
+        ]
+      },
+      {
+        "title": "Preserve unresolved failures after unrelated validation",
+        "type": "task",
+        "priority": 1,
+        "labels": [
+          "inspection-follow-up",
+          "pr-first",
+          "slice-3"
+        ],
+        "blocks": [
+          4
+        ]
+      },
+      {
+        "title": "Enforce the summary-key traversal work limit",
+        "type": "task",
+        "priority": 1,
+        "labels": [
+          "inspection-follow-up",
+          "pr-first",
+          "slice-4"
+        ],
+        "blocks": [
+          5
+        ]
+      },
+      {
+        "title": "Remove disabled-pruning scans and redundant echo persistence",
+        "type": "task",
+        "priority": 1,
+        "labels": [
+          "inspection-follow-up",
+          "pr-first",
+          "slice-5"
+        ],
+        "blocks": [
+          6
+        ]
+      },
+      {
+        "title": "Remove duplicate previous memory from verified custom summary requests",
+        "type": "task",
+        "priority": 1,
+        "labels": [
+          "inspection-follow-up",
+          "pr-first",
+          "slice-6"
+        ],
+        "blocks": [
+          7
+        ]
+      },
+      {
+        "title": "Start cooldown from successful completion",
+        "type": "task",
+        "priority": 1,
+        "labels": [
+          "inspection-follow-up",
+          "pr-first",
+          "slice-7"
+        ],
+        "blocks": [
+          8
+        ]
+      },
+      {
+        "title": "Flush larger pruning sets in bounded atomic chunks",
+        "type": "task",
+        "priority": 2,
+        "labels": [
+          "inspection-follow-up",
+          "pr-first",
+          "slice-8"
+        ],
+        "blocks": [
+          9
+        ]
+      },
+      {
+        "title": "Add concise summary targets and reproducible efficiency/quality evaluation",
+        "type": "task",
+        "priority": 2,
+        "labels": [
+          "inspection-follow-up",
+          "pr-first",
+          "slice-9"
+        ],
+        "blocks": [
+          10
+        ]
+      },
+      {
+        "title": "Audit merged changes and remaining practical limits",
+        "type": "task",
+        "priority": 2,
+        "labels": [
+          "inspection-follow-up",
+          "pr-first",
+          "slice-10"
+        ],
+        "blocks": []
+      }
+    ],
+    "work_packages": [
+      {
+        "step": 1,
+        "scope": "S1 / F4 / initial D4: add monotonic per-attempt timing with injectable clock, covering preparation/budgeting, explicit auth where observable, SDK-helper work, validation and total hook duration. Store only session-local immutable numeric snapshots; no persistent schema change, request text/routing change, wall-clock timing claims or secrets. Track completed/failed/cancelled/declined outcomes, native timings unavailable, logical versus observed transport dispatch counts distinct. Keep late attempts from overwriting new-session timing. Derive previousSummaryPresent from preparation.previousSummary, not assistant text. Show bounded status output. Tests use controlled deferred transport and clock, and cover ordinary/split/recovery/fallback/cancellation. Independent review amendment: timing ends at custom generation return, not host save. Use explicit draft-ready preparation outcome separate from commit observation; later-hook replacement/cancellation and rejected boundary drafts cannot be reported as committed. Confirm a saved result only through an attempt-bound marker and matching final payload/session observed on the actual branch, never a same-text event alone. Epoch/attempt guards fence late updates."
+      },
+      {
+        "step": 2,
+        "scope": "S2 / F1: preserve global historical diagnostics while binding restored cooldown/regrowth control state to the current session identity, model and committed checkpoint/active branch. Legacy unscoped records may restore diagnostics but must not authorize unrelated-session guards. Preserve same-session restart and model-refresh behavior. Version persistence compatibly with explicit v1-v3 migration; malformed/missing provenance resets guard state, not user history. Test A-to-B, same-model sessions, resume, rewind, pruning-only custom appends and no session file. Cover in-process session_tree rewind as well as restoration; invalidate or rebind guard provenance before the next attempt when active checkpoint changes."
+      },
+      {
+        "step": 3,
+        "scope": "S3 / F2: stop treating any later validation success as resolution of every earlier tool error. Match a verified same validation operation/command where actual call evidence exists; retain non-validation/ambiguous failures provisionally unless explicit resolution evidence applies. No new model call or broad lexical guess. Tests include Git permission plus typecheck success, distinct failing checks, successful same-command rerun, falsified pass text, cancellation and bounded checkpoint/focus output."
+      },
+      {
+        "step": 4,
+        "scope": "S4 / F3: stop array/object sibling value reads when node/depth budget is exhausted; avoid eager Object.entries value materialization. Describe residual key enumeration cost honestly. Preserve fail-closed non-cacheable partial keys, digest behavior, notice dedupe and safe exception handling. Red/green tests count element/property reads on wide, deep and throwing payloads and assert no stale verdict reuse."
+      },
+      {
+        "step": 5,
+        "scope": "S5 / F6-F7: resolve current pruning settings before branch work and return early when disabled or no records, retaining live reload semantics and existing branch/edit checks. Continue reinjecting an echo into each fresh context array while suppressing writes when persisted echo content did not change; preserve reset/model/session boundaries and failed-write retry/drain semantics. No detached save, broad cache, or dropped persistence for genuinely new state. Add observable work-count regressions and context integration tests. Independent review amendment: dedupe the complete immutable telemetry snapshot only after save acknowledgement saved:true. Promise resolution or equal echo text is insufficient. Failed save remains retryable; changed guard/provenance/diagnostic fields with equal echo must still persist. Preserve ordered writes and reset/drain semantics."
+      },
+      {
+        "step": 6,
+        "scope": "S6 / F5: add an explicit rendering choice for the verified custom history request so continuity/redirect/merge rules remain but the embedded previous-summary copy is omitted; SDK previousSummary remains present exactly once. Compact custom split input is unified before request, so retain both source ranges and split guidance. Do not globally change generic/native/tree/legacy/recovery behavior. Test actual SDK request text/count and old supported helpers, no mutation and no caller-guidance truncation regression. Record payload reduction as measured bytes/estimated tokens, not latency/cost savings."
+      },
+      {
+        "step": 7,
+        "scope": "S7 / D1 after F fixes: separate trigger/historical display time from guard completion time. Successful compaction starts full cooldown at confirmed save/completion; rejected/failed attempts retain separately defined attempt-backoff behavior without claiming a successful save. Keep wall-clock fields valid for persistence and use monotonic elapsed timing only for durations. Test slow success beyond cooldown, short success, failures, late callbacks, boundary confirmation and restored provenance. Update policy/status docs."
+      },
+      {
+        "step": 8,
+        "scope": "S8 / D2: preserve 50-record capture/100-record pending retention, but partition eligible snapshots into at most four sequential chunks of no more than32 inputs before indexing. Enforce existing per-input bounds and an explicit aggregate request/input/output budget; no unbounded retries or request fan-out. Derive output allowance from batch count and model ceiling rather than32 summaries sharing an arbitrary2048 cap; decline before dispatch if model/output evidence cannot admit a bounded request. Gather all successful summaries before one indexing/persistence operation; any failure/abort/reset publishes none. Recheck ownership/current settings and preserve active worker tracking. Test33/50/100 outputs, second-chunk failure, abort, input/profile change, unsupported tiny model, duplicate/missing refs, durable metadata capacity, reload and zero network. Independent review amendment: preflight every chunk in one complete plan against a single model/settings snapshot before any request. Define finite numeric bounds in code: at most4 calls, at most32 records/call and100 total, at most8000 source chars/record and800000 total, at most16384 reserved output tokens/call and65536 total, plus actual full prompt-and-output estimated fit inside model context. Choose chunk size/output allowance jointly within model output limits; refuse before first dispatch when no <=4call plan fits, using a concise named per-record output target bounded by the retained-summary upper limit. The retained-summary maxChars setting is an upper bound, not a promise of that many output characters per record. Include JSON identity/schema overhead in a named concise per-record target and decline only when the complete bounded plan cannot fit. Document refusal for very small output ceilings. Revalidate generation, settings/model snapshot and current branch-output eligibility before each later chunk and final append; test model change and context edit between chunks. Atomicity means no indexing/publication before every chunk succeeds; it is not a promise of filesystem rollback on an ambiguous Pi append failure."
+      },
+      {
+        "step": 9,
+        "scope": "S9 / D3-D4 after prior slices: add explicit soft length targets (standard3200 estimated tokens, hard1800) without lowering transport hard caps or changing13-section schema. State priority for latest task/constraints/unresolved failures and shorten obsolete/repetitive history. Retain existing normalization acceptance limits. Add varied synthetic development fixtures and deterministic checks for input inclusion, latest redirect/constraint/file/failure preservation in validation/normalization; do not claim model semantic quality from scripted output. Add offline measurement runner/report for actual request sizes, preparation time, request counts, normalization loss and unavailable real provider/cache/cost metrics. Actual session-local timing now exposes real user-observed attempts without persisting content. No live provider calls unless separately requested. Validate repeated compaction, hard/standard, split, recovery and exact-output-cap failure regressions. The3200/1800 targets are initial soft policy choices, not measured optima."
+      },
+      {
+        "step": 10,
+        "scope": "S10 read-only final review: verify every F1-F7/D1-D4 item against merged code, tests, independent reviews and PR evidence. Record actual PR URLs/heads/merge commits and local/CI checks, refresh OpenWiki/source maps and report completion honestly. No source implementation in final reviewer responsibility. No continuous background/SDK resumption, install/reload, npm release or dedicated live trial."
+      }
+    ],
+    "risks": [
+      "Existing audit probes intentionally assert old behavior and must not stay misleading after remediation.",
+      "Restored telemetry diagnostics must not be confused with current-session guard authority; matching session alone is insufficient after branch rewind.",
+      "Validation-command identity may be unavailable; prefer retaining uncertainty over declaring resolution.",
+      "Removing duplicate memory must not affect native split-prefix or historical helper routes.",
+      "Chunked pruning increases calls; hard request/input/output bounds and atomic commit/failure semantics are required.",
+      "Soft length targets and offline scripts cannot demonstrate real-model summary quality, provider latency or cache reuse.",
+      "External CI/reviewer availability or branch protections may block merge; preserve explicit evidence rather than claiming completion."
+    ],
+    "acceptance": [
+      "All F1-F7 and D1-D4 have implemented behavior, meaningful regressions and documentation or an explicitly evidenced blocker; no silent scope omission.",
+      "Initial plan receives an independent read-only review, all actionable findings addressed before implementation; each exact code slice receives independent review before merge.",
+      "Full repository validation stays green; historical runtime compatibility is required in CI; no skipped required cases or weakened policy.",
+      "Session/input/model/branch/tool-pair/projection/routing/abort/persistence safety remains intact.",
+      "Timing is session-local, monotonic, phase-labelled and privacy-preserving; native/physical-retry/provider-wire metrics unknown unless actually observed.",
+      "Pruning has explicit finite call/input/output bounds and all-or-none durable application even after chunk failure/cancellation/reload.",
+      "Every code slice lands through a feature PR with fresh check/review evidence; record merged refs and honest measurement limits.",
+      "No host/installed Pi/user settings/dependency version/live provider/release changes; existing parked work remains parked."
+    ],
+    "plan_review": {
+      "reviewer": "/root/plan_review",
+      "decision": "approved after amendments",
+      "findings": [
+        "S1 draft generation versus commit observation",
+        "S5 acknowledged complete-snapshot deduplication",
+        "S8 complete numeric chunk-plan preflight",
+        "S2 in-process rewind coverage",
+        "S9 soft targets are initial choices"
+      ],
+      "final_review": "Independent session /root/plan_review approved for implementation; target versus maximum clarification incorporated."
+    }
+  }
+}
