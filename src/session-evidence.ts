@@ -259,7 +259,14 @@ function validationOperation(
 	}
 	if (msg.role !== "toolResult") return undefined;
 	const id = getToolCallId(msg);
-	if (!id) return undefined;
+	if (
+		!id ||
+		messages.filter(
+			(message) =>
+				message.role === "toolResult" && getToolCallId(message) === id,
+		).length !== 1
+	)
+		return undefined;
 	const calls = messages
 		.slice(0, index)
 		.flatMap(getAssistantToolCallBlocks)
@@ -273,11 +280,9 @@ function validationOperation(
 		return undefined;
 	if (call.name === "bash") {
 		const command = call.arguments.command;
-		return typeof command === "string" && commandLooksLikeValidation(command)
-			? `command:${command.trim()}`
-			: undefined;
-	}
-	if (!isValidationToolResult(msg)) return undefined;
+		if (typeof command !== "string" || !commandLooksLikeValidation(command))
+			return undefined;
+	} else if (!isValidationToolResult(msg)) return undefined;
 	try {
 		return `tool:${call.name}:${JSON.stringify(call.arguments)}`;
 	} catch {

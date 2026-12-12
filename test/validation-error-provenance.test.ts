@@ -96,10 +96,32 @@ describe("validation error provenance", () => {
 				expect(field.includes("Auth tests failed")).toBe(changed);
 		},
 	);
+	it("does not resolve the same command executed with different directory arguments", () => {
+		const first = operation("a", "npm test", true, "Tests failed");
+		const later = operation("b", "npm test", false, "Tests passed");
+		(
+			first[0] as unknown as { content: { arguments: { cwd?: string } }[] }
+		).content[0].arguments.cwd = "/project-a";
+		(
+			later[0] as unknown as { content: { arguments: { cwd?: string } }[] }
+		).content[0].arguments.cwd = "/project-b";
+		for (const field of errors([...first, ...later]))
+			expect(field).toContain("Tests failed");
+	});
+
 	it("treats duplicate tool call IDs as ambiguous evidence", () => {
 		const messages = [
 			...operation("a", "npm test", true, "Tests failed"),
 			...operation("a", "npm test", false, "Tests passed"),
+		];
+		for (const field of errors(messages))
+			expect(field).toContain("Tests failed");
+	});
+
+	it("rejects a duplicate successful result without an actual rerun", () => {
+		const messages = [
+			...operation("a", "npm test", true, "Tests failed"),
+			operation("a", "npm test", false, "Tests passed")[1],
 		];
 		for (const field of errors(messages))
 			expect(field).toContain("Tests failed");
