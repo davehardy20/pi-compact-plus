@@ -7,6 +7,7 @@ import { runCustomCompaction } from "../src/compact.js";
 import { CompactionCoordinator } from "../src/compaction-coordinator.js";
 import { CompactionTimingRecorder } from "../src/compaction-timing.js";
 import { resolveCompactionRuntimeCompatibility } from "../src/compatibility.js";
+import { registerCompactPlusEventHandlers } from "../src/events.js";
 import { DEFAULT_COMPACT_PLUS_THRESHOLD_SETTINGS } from "../src/settings.js";
 import { CompactionState } from "../src/state.js";
 import { VALID_STRUCTURED_SUMMARY } from "./fixtures/structured-summary.js";
@@ -274,67 +275,112 @@ describe("session-local compaction measurements", () => {
 		});
 	});
 
-	it.each(["unchanged", "replaced", "rejected"])(
-		"confirms only the actual matching saved draft: %s",
-		async (caseName) => {
-			const f = fixture();
-			const state = new CompactionState();
-			state.selectedMode = "standard";
-			const coordinator = new CompactionCoordinator({
-				state,
-				pi: {} as never,
-				thresholdSettings: DEFAULT_COMPACT_PLUS_THRESHOLD_SETTINGS,
-				getEffectiveUsage: () => ({
-					tokens: 10_000,
-					percent: 5,
-					contextWindow: 200_000,
-					source: "native",
-				}),
-				persistTelemetrySnapshot: async () => {},
-				monotonicNow: f.now,
-			});
-			const event = {
-				preparation: f.preparation,
-				streamFn: f.stream,
-				signal: f.signal.signal,
-			};
-			const result = await coordinator.onSessionBeforeCompact(
-				event as never,
+	it.each([
+		"unchanged",
+		"replaced",
+		"tokens",
+		"usage",
+		"details",
+		"native",
+		"rejected",
+	])("confirms only the actual matching saved draft: %s", async (caseName) => {
+		const f = fixture();
+		const state = new CompactionState();
+		state.selectedMode = "standard";
+		const coordinator = new CompactionCoordinator({
+			state,
+			pi: {} as never,
+			thresholdSettings: DEFAULT_COMPACT_PLUS_THRESHOLD_SETTINGS,
+			getEffectiveUsage: () => ({
+				tokens: 10_000,
+				percent: 5,
+				contextWindow: 200_000,
+				source: "native",
+			}),
+			persistTelemetrySnapshot: async () => {},
+			monotonicNow: f.now,
+		});
+		const event = {
+			preparation: f.preparation,
+			streamFn: f.stream,
+			signal: f.signal.signal,
+		};
+		const result = await coordinator.onSessionBeforeCompact(
+			event as never,
+			f.ctx,
+		);
+		expect(state.pendingCompaction?.previousSummaryPresent).toBe(true);
+		expect(state.lastAttemptTiming).toMatchObject({
+			generation: "draft-ready",
+			commit: "pending",
+		});
+		if (!result?.compaction) throw new Error("Missing fixture draft");
+		if (caseName !== "rejected") {
+			const draft = result.compaction;
+			const entryId = f.sessionManager.appendCompaction(
+				caseName === "replaced"
+					? draft.summary.replace("repair", "different task")
+					: draft.summary,
+				draft.firstKeptEntryId,
+				caseName === "tokens" ? draft.tokensBefore + 1 : draft.tokensBefore,
+				caseName === "details"
+					? { ...(draft.details as object), changed: true }
+					: draft.details,
+				true,
+				caseName === "usage"
+					? {
+							input: 9,
+							output: 1,
+							cacheRead: 0,
+							cacheWrite: 0,
+							totalTokens: 10,
+							cost: {
+								input: 0,
+								output: 0,
+								cacheRead: 0,
+								cacheWrite: 0,
+								total: 0,
+							},
+						}
+					: draft.usage,
+			);
+			await coordinator.onSessionCompact(
+				{
+					fromExtension: caseName !== "native",
+					compactionEntry: f.ctx.sessionManager.getEntry(entryId),
+				} as never,
 				f.ctx,
 			);
-			expect(state.pendingCompaction?.previousSummaryPresent).toBe(true);
-			expect(state.lastAttemptTiming).toMatchObject({
-				generation: "draft-ready",
-				commit: "pending",
-			});
-			if (!result?.compaction) throw new Error("Missing fixture draft");
-			if (caseName !== "rejected") {
-				const draft = result.compaction;
-				const entryId = f.sessionManager.appendCompaction(
-					caseName === "replaced"
-						? draft.summary.replace("repair", "different task")
-						: draft.summary,
-					draft.firstKeptEntryId,
-					draft.tokensBefore,
-					draft.details,
-					true,
-					draft.usage,
-				);
-				await coordinator.onSessionCompact(
-					{
-						fromExtension: true,
-						compactionEntry: f.ctx.sessionManager.getEntry(entryId),
-					} as never,
-					f.ctx,
-				);
-			} else {
-				state.clearPendingCompaction();
-			}
-			expect(state.lastAttemptTiming?.commit).toBe(
-				caseName === "unchanged" ? "confirmed" : "unconfirmed",
+		} else {
+			const handlers = new Map<string, (...args: unknown[]) => unknown>();
+			registerCompactPlusEventHandlers(
+				{
+					on: (name: string, handler: (...args: unknown[]) => unknown) => {
+						handlers.set(name, handler);
+					},
+				} as never,
+				{
+					state,
+					toolOutputPruning: {} as never,
+					compactionCoordinator: coordinator,
+					persistTelemetrySnapshot: async () => {},
+				},
 			);
-		},
-	);
+			await handlers.get("session_compact_failed")?.(
+				{
+					type: "session_compact_failed",
+					aborted: true,
+					fromExtension: true,
+					reason: "manual",
+					willRetry: false,
+				},
+				f.ctx,
+			);
+		}
+		expect(state.lastAttemptTiming?.commit).toBe(
+			caseName === "unchanged" ? "confirmed" : "unconfirmed",
+		);
+	});
 
 	it("does not let a superseded attempt restore timing after session reset", async () => {
 		const f = fixture();

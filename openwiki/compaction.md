@@ -11,8 +11,10 @@ not zero. SDK helper calls, injected stream calls and budget captures are
 separate counts; none claims physical provider-wire request counts.
 
 `draft-ready` means generation returned a usable draft. Save remains pending
-until the current branch contains the matching attempt marker, summary and cut
-in the same session. Rejected/replaced drafts are unconfirmed; the observer does
+until the current branch contains the matching attempt marker, summary, cut,
+usage and details in the same session. Manual drafts also match `tokensBefore`;
+the boundary writer owns that field, so it must be a safe nonnegative integer.
+Rejected/replaced drafts are unconfirmed; the observer does
 not authorize saves or change Pi's writer. Session/model reset discards timing,
 and stale generation cannot republish it. `src/compaction-timing.ts` owns the
 recorder; tests use a controlled monotonic clock and offline SDK requests.

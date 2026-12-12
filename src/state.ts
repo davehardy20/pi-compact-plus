@@ -29,6 +29,9 @@ export class CompactionState {
 		sessionId: string;
 		summary: string;
 		firstKeptEntryId: string;
+		tokensBefore: number | null;
+		usage: unknown;
+		details: unknown;
 	} | null = null;
 	pendingCompaction: CompactionTelemetry | null = null;
 	/** Awaiting Pi's transactional commit, not yet a successful compaction. */
@@ -131,6 +134,15 @@ export class CompactionState {
 	}
 
 	clearPendingCompaction(): void {
+		this.rejectPendingTiming();
+		this.pendingCompaction = null;
+		this.pendingBoundaryMarker = null;
+		this.pendingRecovery = null;
+		this.lastIssuedCompactionInstructions = null;
+	}
+
+	/** A failed or discarded draft is not evidence that its generation was saved. */
+	rejectPendingTiming(): void {
 		if (this.lastAttemptTiming?.commit === "pending") {
 			this.lastAttemptTiming = Object.freeze({
 				...this.lastAttemptTiming,
@@ -138,10 +150,6 @@ export class CompactionState {
 			});
 		}
 		this.pendingTiming = null;
-		this.pendingCompaction = null;
-		this.pendingBoundaryMarker = null;
-		this.pendingRecovery = null;
-		this.lastIssuedCompactionInstructions = null;
 	}
 
 	// ── Guard helpers ────────────────────────────────────────────────

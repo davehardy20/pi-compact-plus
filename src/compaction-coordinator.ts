@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type {
 	BoundaryResult,
@@ -984,7 +985,7 @@ export class CompactionCoordinator {
 			const marker = randomUUID();
 			this.state.pendingBoundaryMarker = marker;
 			this.state.lastCompactTurnIndex = event.turnIndex;
-			return {
+			const result: BoundaryResult = {
 				entries: [
 					{
 						type: "compaction",
@@ -998,6 +999,17 @@ export class CompactionCoordinator {
 					},
 				],
 			};
+			const timing = this.state.pendingTiming;
+			if (timing && result.entries?.[0]?.type === "compaction") {
+				// The native boundary writer owns tokensBefore; it is not a draft field.
+				try {
+					timing.tokensBefore = null;
+					timing.details = structuredClone(result.entries[0].details);
+				} catch {
+					this.state.rejectPendingTiming();
+				}
+			}
+			return result;
 		} catch {
 			if (this.state.currentCompactionEpoch === epoch) {
 				this.state.clearPendingCompaction();
@@ -1348,14 +1360,10 @@ export class CompactionCoordinator {
 		}
 
 		if (attempt.result) {
-			const timingMarker = attempt.timing ? randomUUID() : null;
-			if (timingMarker)
-				this.state.pendingTiming = {
-					marker: timingMarker,
-					sessionId,
-					summary: attempt.result.summary,
-					firstKeptEntryId: attempt.result.firstKeptEntryId,
-				};
+			const timingMarker =
+				attempt.timing && this.timingAttempt === timingAttempt
+					? randomUUID()
+					: null;
 			const telemetry = {
 				...telemetryBase,
 				classifiedCounts: attempt.classifiedCounts,
@@ -1391,7 +1399,7 @@ export class CompactionCoordinator {
 					return cancelCustom("compaction context changed");
 			}
 
-			return {
+			const response = {
 				compaction: {
 					...attempt.result,
 					details: {
@@ -1412,6 +1420,24 @@ export class CompactionCoordinator {
 					},
 				},
 			};
+			if (timingMarker) {
+				try {
+					const payload = structuredClone(response.compaction);
+					this.state.pendingTiming = {
+						marker: timingMarker,
+						sessionId,
+						summary: payload.summary,
+						firstKeptEntryId: payload.firstKeptEntryId,
+						tokensBefore: payload.tokensBefore,
+						usage: payload.usage,
+						details: payload.details,
+					};
+				} catch {
+					// Observation failure cannot reject an otherwise valid compaction.
+					this.state.rejectPendingTiming();
+				}
+			}
+			return response;
 		}
 
 		const deferralReason =
@@ -1530,17 +1556,28 @@ export class CompactionCoordinator {
 	): Promise<void> {
 		const observed = this.state.pendingTiming;
 		if (observed && this.state.lastAttemptTiming?.commit === "pending") {
-			const latest = [...ctx.sessionManager.getBranch()]
-				.reverse()
-				.find((candidate) => candidate.type === "compaction");
-			const confirmed =
-				event.fromExtension &&
-				ctx.sessionManager.getSessionId() === observed.sessionId &&
-				latest?.type === "compaction" &&
-				latest.summary === observed.summary &&
-				latest.firstKeptEntryId === observed.firstKeptEntryId &&
-				(latest.details as { compactPlusTiming?: unknown } | undefined)
-					?.compactPlusTiming === observed.marker;
+			let confirmed = false;
+			try {
+				const latest = [...ctx.sessionManager.getBranch()]
+					.reverse()
+					.find((candidate) => candidate.type === "compaction");
+				confirmed =
+					event.fromExtension &&
+					ctx.sessionManager.getSessionId() === observed.sessionId &&
+					latest?.type === "compaction" &&
+					latest.summary === observed.summary &&
+					latest.firstKeptEntryId === observed.firstKeptEntryId &&
+					(observed.tokensBefore === null
+						? Number.isSafeInteger(latest.tokensBefore) &&
+							latest.tokensBefore >= 0
+						: latest.tokensBefore === observed.tokensBefore) &&
+					isDeepStrictEqual(latest.usage, observed.usage) &&
+					isDeepStrictEqual(latest.details, observed.details) &&
+					(latest.details as { compactPlusTiming?: unknown } | undefined)
+						?.compactPlusTiming === observed.marker;
+			} catch {
+				// Diagnostic failure never changes whether Pi saved the entry.
+			}
 			this.state.lastAttemptTiming = Object.freeze({
 				...this.state.lastAttemptTiming,
 				commit: confirmed ? "confirmed" : "unconfirmed",
