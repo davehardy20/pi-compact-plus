@@ -55,6 +55,29 @@ npx vitest run test/focus-echo              # All focus-echo tests (by pattern)
 
 The following suites exercise the **real** Pi SDK:
 
+The project runtime defaults to the locked **1.7.0** SDK. To qualify a different
+candidate, first prepare a disposable source/dependency copy with that exact SDK
+family already resolved, then run:
+
+```bash
+PI_COMPACT_PLUS_TEST_SDK_VERSION=1.10.0 npm test
+```
+
+`PI_COMPACT_PLUS_TEST_SDK_VERSION` accepts an exact stable version, including a
+future candidate. The runtime fixture verifies the resolved coding-agent,
+agent-core and AI package identities, versions and entry points before executing
+the contracts. Missing, mixed, mismatched, prerelease or nonexact targets fail;
+the selector never installs a runtime, discovers the active global Pi, edits
+fixtures, changes the development pins or grants production SDK admission. Merely
+setting it in a checkout that still resolves 1.7.0 cannot qualify 1.10.0.
+Future versions exercise the same behavioral assertions and can fail them.
+
+The suites below use the selected project runtime wherever they say locked
+1.7.0. Historical 0.87.1, 1.0.1 and 1.5.2 fixtures remain independent. Their
+optional local skips do not mean those versions were tested; CI still requires
+them through `PI_COMPACT_PLUS_TEST_REQUIRE_RUNTIMES=1`. The shared compatibility
+checker should report these historical skips separately from candidate results.
+
 - `test/sdk-runtime-regression.test.ts` — Pi **1.7.0** (versions asserted for all three packages), resolved from the lockfile via `import.meta.resolve`, no `vi.mock`. Builds a real in-memory `SessionManager` branch from synthetically appended tool messages, drives `prepareCompaction` (asserting the cut point keeps a redirect user message), routes a local stream into Pi's real compaction helper, then exercises Pi-owned `appendCompaction` + context projection, post-compaction usage (`getEffectiveUsage` must not resurrect stale estimates), focus echo, and a manually appended continuation turn. In that projection fixture, the model stream and extension event delivery are simulated. A separate recovery fixture uses a real `AgentSession.compact()` and the Compact+ coordinator, then reopens the temporary JSONL session. The fixture resolves rotating fake credentials and configured headers through Pi's real `ModelRuntime` and in-memory credential store. It scripts the provider transport for both the manual SDK registry route and the directly supplied session stream, and opts in through the coordinator using resolved settings. The registry fixture also covers a provider rejecting a locally fitting request: recovery sends smaller requests when opted in and skips same-cut native replay either way. A valid reducer produces exactly one checkpoint and writes success telemetry only after Pi saves it. An invalid reducer, abort (including after the draft is ready), or changed leaf leaves the file unchanged without a native replay or telemetry write. A replacement draft with identical summary text cannot report success for the original draft. After a late abort, an ordinary custom retry commits and reports its own success without reusing the discarded recovery marker. Omitting the draft clear leaves the retry's checkpoint intact but suppresses its post-commit telemetry. Neither fixture calls a live provider, and this coverage does not enable production recovery.
 - `test/agent-session-boundary.test.ts` — isolated Pi **0.87.1** / **1.0.1** plus locked **1.7.0**. Drives real `AgentSession`, agent and extension-runner dispatch with scripted offline transport. Verifies finalized tool output, authoritative projected system content/sections, native checkpoint commit before Compact+ confirmation, and the next model request without system replay. CI requires both historical runtime roots through `PI_COMPACT_PLUS_TEST_REQUIRE_RUNTIMES=1`; configured incomplete or mismatched trees fail. `test/turn-boundary-compaction.test.ts` separately covers extension policy, retained IDs and commit-only telemetry.
 - `test/sdk-session-reload.test.ts` — Pi **1.7.0**, resolved from the lockfile, no `vi.mock`. Creates a real on-disk JSONL session via `SessionManager.create`, persists a tool-prune summary custom entry, reopens with `SessionManager.open`, and verifies metadata-only reconstruction (`fallbackSnippets` null; the original output is absent from the durable pruning metadata entry while remaining in Pi's JSONL tool-result message), recovery-query content bounds, and A→B→A branch reconciliation with short-ref continuity.
