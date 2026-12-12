@@ -15,8 +15,9 @@ function exec(
 	cwd: string,
 	input?: string,
 	env?: Record<string, string>,
+	shell = "bash",
 ): ExecResult {
-	const result = spawnSync("bash", args, {
+	const result = spawnSync(shell, args, {
 		cwd,
 		encoding: "utf-8",
 		input,
@@ -377,6 +378,39 @@ describe("release.sh", () => {
 	afterEach(() => {
 		fs.rmSync(dir, { recursive: true, force: true });
 	});
+
+	it.each(
+		["/bin/bash", "bash"].flatMap((shell) =>
+			[false, true].map((allowDirty) => ({ shell, allowDirty })),
+		),
+	)(
+		"runs release checks under $shell with allowDirty=$allowDirty",
+		({ shell, allowDirty }) => {
+			if (allowDirty) {
+				fs.writeFileSync(
+					path.join(dir, "src", "index.ts"),
+					"export const x = 2;\n",
+				);
+			}
+			const result = exec(
+				[
+					"scripts/release.sh",
+					"--yes",
+					...(allowDirty ? ["--allow-dirty"] : []),
+					"patch",
+					...(allowDirty ? ["fixture change"] : []),
+				],
+				dir,
+				undefined,
+				{ PATH: getPathEnv(dir), NPM_VIEW_EXISTS: "1" },
+				shell,
+			);
+			expect(result.exitCode).not.toBe(0);
+			expect(result.stdout).toContain("Release checks complete");
+			expect(result.stderr).toContain("test-pkg@0.0.2 is already published");
+			expect(result.stdout).not.toContain("==> npm publish");
+		},
+	);
 
 	it("fails on a dirty tree without --allow-dirty", () => {
 		fs.writeFileSync(
