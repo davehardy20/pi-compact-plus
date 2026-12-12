@@ -906,3 +906,38 @@ it("does not race a tool-output pruning flush", async () => {
 	expect(await runBoundary(f)).toBeUndefined();
 	expect(f.stream).not.toHaveBeenCalled();
 });
+
+it("starts the boundary success cooldown at save observation rather than draft generation", async () => {
+	vi.useFakeTimers();
+	try {
+		vi.setSystemTime(1000000);
+		const f = fixture();
+		const raw = (await f.pi.events.get("turn_end")?.[0]?.(f.event, f.ctx)) as {
+			entries?: {
+				summary: string;
+				firstKeptEntryId: string;
+				details: unknown;
+			}[];
+		};
+		const draft = raw.entries?.[0];
+		if (!draft) throw Error("missing boundary draft");
+		vi.setSystemTime(1180000);
+		f.session.appendCompaction(
+			draft.summary,
+			draft.firstKeptEntryId,
+			160000,
+			draft.details,
+			true,
+		);
+		await f.pi.events.get("turn_start")?.[0]?.(
+			{ type: "turn_start", turnIndex: 2, timestamp: 4 },
+			f.ctx,
+		);
+		expect(f.state.lastCompaction?.timestamp).toBe(1000000);
+		expect(f.state.lastCompactTime).toBe(1180000);
+		expect(f.state.lastAttemptTime).toBe(0);
+		expect(f.state.isOnCooldown(120000)).toBe(true);
+	} finally {
+		vi.useRealTimers();
+	}
+});

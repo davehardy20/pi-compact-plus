@@ -109,6 +109,7 @@ export function executeCompaction(
 ): void {
 	state.selectedMode = mode;
 	state.isCompacting = true;
+	state.lastAttemptTime = Date.now();
 	state.trackAttempt(ctx);
 	const attemptAnchor = state.attemptAnchor;
 	const compactionEpoch = state.currentCompactionEpoch;
@@ -131,7 +132,7 @@ export function executeCompaction(
 				state.reconcileAdmission(ctx);
 			if (state.currentCompactionEpoch !== compactionEpoch) return;
 			settleAttempt(state, { clearPending: false, resetTokens: false });
-			state.lastCompactTime = state.lastCompaction?.timestamp ?? Date.now();
+			state.lastCompactTime = Date.now();
 			const postUsage = safeGetContextUsage(ctx);
 			const tokens = postUsage?.tokens;
 			const estimate = result?.estimatedTokensAfter;
@@ -146,9 +147,10 @@ export function executeCompaction(
 							estimate > 0
 						? estimate
 						: 0;
-			if (completionMatchesCheckpoint(ctx, attemptAnchor, result))
+			if (completionMatchesCheckpoint(ctx, attemptAnchor, result)) {
 				state.bindAdmission(ctx);
-			else
+				state.lastAttemptTime = 0;
+			} else
 				state.restoreAdmission(
 					{ lastCompactTime: 0, lastCompactTokens: 0 },
 					ctx,

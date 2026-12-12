@@ -68,7 +68,7 @@ Each metric (percent or tokens) maps to one of four bands:
 10. isSameTurn(turnIndex)                   → return (prevent double-trigger in same turn)
 ```
 
-If all guards pass, state is set (`selectedMode`, `isCompacting=true`, `lastCompactTime=now`, `lastTriggerAuto=true`) and `executeCompaction(mode, focus, ...)` is called.
+If all guards pass, state is set (`selectedMode`, `isCompacting=true`, `lastAttemptTime=now`, `lastTriggerAuto=true`) and `executeCompaction(mode, focus, ...)` is called.
 
 **Change-entrypoint:** To add a new guard, add it to this cascade in `maybeAutoCompact`. Order matters — earlier guards short-circuit.
 
@@ -343,3 +343,7 @@ Overflow keys stop array element and object property value reads after the 10,00
 ### Previous memory rendering
 
 Verified custom history requests set `previousSummaryRendering: "sdk"`: Pi renders the normalized previous memory once, while Compact+ instructions retain direction-change and section-merging rules. Custom split inputs still combine both source ranges into one request and preserve split guidance. Generic prompt calls default to inline memory; native/tree/legacy/recovery templates retain their own rendering. Real SDK tests count the unique prior-memory payload in ordinary/split and standard/hard requests and verify preparation is not mutated. Payload reduction does not establish provider latency or cost savings.
+
+### Cooldown and retry backoff
+
+Successful saves/completion start the full configured cooldown at observation time, regardless of generation duration. `lastCompaction.timestamp` remains historical trigger time. Failed/declined attempts use the same duration as a separate session-only backoff measured from attempt start; a failure taking longer than that interval adds no new delay. Status distinguishes success cooldown and attempt backoff. Session/model/branch invalidation clears stale backoff along with admission controls; only matching checkpoint provenance restores successful controls.

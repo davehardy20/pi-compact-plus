@@ -23,6 +23,8 @@ import type {
 export class CompactionState {
 	selectedMode: CompactionMode | null = null;
 	lastCompactTime = 0;
+	/** Session-only retry backoff, separate from successful completion. */
+	lastAttemptTime = 0;
 	isCompacting = false;
 	lastTriggerAuto = false;
 	lastCompactTokens = 0;
@@ -86,6 +88,7 @@ export class CompactionState {
 		this.invalidateCompactionCallbacks();
 		this.selectedMode = null;
 		this.lastCompactTime = 0;
+		this.lastAttemptTime = 0;
 		this.isCompacting = false;
 		this.lastTriggerAuto = false;
 		this.lastCompactTokens = 0;
@@ -118,6 +121,7 @@ export class CompactionState {
 			this.isCompacting = false;
 			// True model change: reset model-scoped state
 			this.lastCompactTime = 0;
+			this.lastAttemptTime = 0;
 			this.selectedMode = null;
 			this.lastTriggerAuto = false;
 			this.lastCompactTokens = 0;
@@ -197,6 +201,7 @@ export class CompactionState {
 	private clearAdmission(): void {
 		this.admissionScope = null;
 		this.lastCompactTime = 0;
+		this.lastAttemptTime = 0;
 		this.lastCompactTokens = 0;
 		this.lastCompactTurnIndex = -1;
 	}
@@ -224,7 +229,11 @@ export class CompactionState {
 
 	/** Check if we're still in the cooldown window since last compaction. */
 	isOnCooldown(cooldownMs: number): boolean {
-		return Date.now() - this.lastCompactTime < cooldownMs;
+		const now = Date.now();
+		return (
+			(this.lastCompactTime > 0 && now - this.lastCompactTime < cooldownMs) ||
+			(this.lastAttemptTime > 0 && now - this.lastAttemptTime < cooldownMs)
+		);
 	}
 
 	/** Check if token usage hasn't grown enough since last compaction. */

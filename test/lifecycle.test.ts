@@ -453,7 +453,7 @@ describe("executeCompaction", () => {
 		);
 	});
 
-	it("uses lastCompaction timestamp for lastCompactTime when available", () => {
+	it("uses completion time for cooldown while preserving the historical attempt timestamp", () => {
 		const state = new CompactionState();
 		const pastTimestamp = Date.now() - 60_000;
 		state.lastCompaction = {
@@ -499,7 +499,8 @@ describe("executeCompaction", () => {
 			{ sendContinuation: false, persist },
 		);
 
-		expect(state.lastCompactTime).toBe(pastTimestamp);
+		expect(state.lastCompactTime).toBeGreaterThan(pastTimestamp);
+		expect(state.lastCompaction?.timestamp).toBe(pastTimestamp);
 	});
 
 	it("notifies error via UI when onError fires and hasUI is true", () => {
