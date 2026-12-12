@@ -307,6 +307,47 @@ describe("session-scoped compaction admission", () => {
 		}
 	});
 
+	it("preserves the current final-turn candidate when reconciliation clears stale guards", async () => {
+		const f = fixture();
+		f.state.restoreAdmission(
+			{
+				lastCompactTime: Date.now(),
+				lastCompactTokens: 210000,
+				admissionScope: readCompactionAdmissionScope(f.ctx),
+			},
+			f.ctx,
+		);
+		f.manager.appendContextEdit(f.retained, { content: "Updated instruction" });
+		const handlers = new Map<string, (...args: unknown[]) => unknown>();
+		registerCompactPlusEventHandlers(
+			{
+				on: (event: string, handler: (...args: unknown[]) => unknown) => {
+					handlers.set(event, handler);
+				},
+			} as never,
+			{
+				state: f.state,
+				compactionCoordinator: f.coordinator,
+				toolOutputPruning: {
+					onTurnEnd: vi.fn(),
+					hasPendingFlush: () => false,
+				} as never,
+				persistTelemetrySnapshot: async () => {},
+			},
+		);
+		await handlers.get("turn_end")?.(
+			{
+				message: { role: "assistant", stopReason: "stop", content: [] },
+				toolResults: [],
+				turnIndex: 0,
+			},
+			f.ctx,
+		);
+		expect(f.state.pendingAutoCompactTurnIndex).toBe(0);
+		await handlers.get("agent_settled")?.({}, f.ctx);
+		expect(f.ctx.compact).toHaveBeenCalledOnce();
+	});
+
 	it("round-trips scope with historical diagnostics through isolated persistence", async () => {
 		const f = fixture();
 		const dir = mkdtempSync(join(tmpdir(), "compact-admission-"));

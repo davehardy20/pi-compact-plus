@@ -105,6 +105,7 @@ export function registerCompactPlusEventHandlers(
 
 	pi.on("turn_end", async (event, ctx) => {
 		invalidateAutoCandidate();
+		state.reconcileAdmission(ctx);
 		toolOutputPruning.onTurnEnd({
 			message: event.message,
 			toolResults: event.toolResults as AgentMessage[],
