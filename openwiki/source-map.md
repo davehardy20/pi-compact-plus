@@ -166,3 +166,5 @@
 | Add a new setting | `src/settings.ts` | `src/types.ts` (if needed) | `test/index.test.ts` |
 | Change telemetry persistence format | `src/telemetry-validation.ts` (bump `PERSIST_VERSION`) | `src/types.ts` | `test/persist.test.ts` |
 | Change CI checks | `.github/workflows/pr-checks-node.yml` | — | — |
+
+`src/tool-output-pruning/request-plan.ts`: finite complete-flush request preflight; `test/pruning-chunk-plan.test.ts` covers large sets, budgets, freshness, failure and reload.

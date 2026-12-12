@@ -241,6 +241,11 @@ export class ToolOutputPruningCoordinator {
 				ctx,
 				currentPruningMessageEntries(ctx as BranchProviderContext),
 				this.guardedAppendEntry(ctx as BranchProviderContext, pi, settings),
+				{
+					getSettings: this.getSettings,
+					getBranchEntries: () =>
+						currentPruningMessageEntries(ctx as BranchProviderContext),
+				},
 			),
 		);
 	}
@@ -375,6 +380,10 @@ export class ToolOutputPruningCoordinator {
 				ctx,
 				branchEntries: currentPruningMessageEntries(branchCtx),
 				pi: this.guardedAppendEntry(branchCtx, pi, settings),
+				freshness: {
+					getSettings: this.getSettings,
+					getBranchEntries: () => currentPruningMessageEntries(branchCtx),
+				},
 			}),
 		);
 	}

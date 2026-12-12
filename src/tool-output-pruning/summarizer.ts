@@ -8,6 +8,7 @@
  */
 
 import type { Api, Model, ThinkingLevel } from "@earendil-works/pi-ai";
+import { planSummaryRequests } from "./request-plan.js";
 import {
 	completePruningSummary,
 	type SummarizerContext,
@@ -139,8 +140,14 @@ export function resolveSummarizerModel(
 export function buildSummarizerPrompt(
 	inputs: SummarizerInput[],
 	maxCharsPerInput: number,
+	targetChars?: number,
 ): string {
 	const parts: string[] = [SUMMARIZER_USER_PROMPT_PREFIX, ""];
+	if (targetChars !== undefined)
+		parts.push(
+			`Aim for about ${targetChars} characters per summary; preserve actionable findings and exact paths/errors. This is a concise target, not a requirement to fill the storage limit.`,
+			"",
+		);
 
 	for (const input of inputs) {
 		const header = `--- Tool ${input.shortRef} | recordId=${input.recordId} | ${input.toolName} | callId=${input.toolCallId}${input.isError ? " | ERROR" : ""} ---`;
@@ -201,12 +208,20 @@ export async function summarizeBatch(
 		};
 	}
 
-	// Reserve space for prompt + response. Budget input text conservatively.
-	const maxCharsPerInput = Math.min(
-		8000,
-		Math.max(500, settings.toolOutputSummaryMaxChars * 2),
-	);
-	const promptText = buildSummarizerPrompt(inputs, maxCharsPerInput);
+	const plan = planSummaryRequests(inputs, {
+		model,
+		maxSummaryChars: settings.toolOutputSummaryMaxChars,
+		systemPrompt: SUMMARIZER_SYSTEM_PROMPT,
+		render: buildSummarizerPrompt,
+	});
+	if (plan?.length !== 1)
+		return {
+			ok: false,
+			error: "Summarizer request cannot fit a bounded single-call plan",
+			aborted: false,
+		};
+	const request = plan[0];
+	const promptText = request.promptText;
 
 	const context = {
 		systemPrompt: SUMMARIZER_SYSTEM_PROMPT,
@@ -222,7 +237,7 @@ export async function summarizeBatch(
 	const reasoning = resolveReasoning(settings.toolOutputSummarizerThinking);
 	const streamOptions = {
 		signal,
-		maxTokens: Math.min(2048, settings.toolOutputSummaryMaxChars * 2),
+		maxTokens: request.maxTokens,
 		...(reasoning ? { reasoning } : {}),
 	};
 
