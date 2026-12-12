@@ -2,8 +2,8 @@
 
 Baseline: `69a47c20` on `master`, initially clean. Inspection only: no runtime,
 test, dependency, settings, SDK, installed-extension or release changes. This
-directory contains the report and synthetic offline evidence, not an implemented
-fix. Continuous compaction and the previously deferred SDK handoff remain parked.
+report and its probe describe that historical baseline. The subsequent fixes and
+merged verification are recorded in [completion.md](completion.md). Continuous compaction and the previously deferred SDK handoff remain parked.
 
 ## Assessment
 

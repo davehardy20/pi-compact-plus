@@ -81,7 +81,7 @@ const compactionCoordinator = new CompactionCoordinator({
 | `session_before_compact` | Clear pending auto-compact candidate, `compactionCoordinator.onSessionBeforeCompact()` | Manual/native compaction supersedes a queued auto candidate; custom summary generation or native fallback |
 | `session_compact` | Clear pending auto-compact candidate, `compactionCoordinator.onSessionCompact()` | Record final telemetry |
 | `session_before_tree` | Build branch instructions from focus | Custom instructions for session-tree compaction |
-| `session_tree` | `toolOutputPruning.onSessionTree()` | Reconcile/reconstruct pruning records for new branch |
+| `session_tree` | Reconcile admission and invalidate stale callbacks, then `toolOutputPruning.onSessionTree()` | Reset stale controls and reconcile/reconstruct pruning records for new branch |
 | `session_shutdown` | `toolOutputPruning.onSessionShutdown()` | Full pruning state reset |
 | `context` | Pruning transform → focus-echo reorder | Applied to every context snapshot sent to the model |
 | `model_select` | `compactionCoordinator.onModelSelect()`; if the model key actually changed from a known model, `toolOutputPruning.onSessionTree(ctx)` | Reset model-scoped state on model change; recover the pruning branch index before the next context transform or query |
@@ -100,23 +100,28 @@ const compactionCoordinator = new CompactionCoordinator({
 |---|---|---|
 | `selectedMode` | `CompactionMode \| null` | `reset()`, `resetOnModelChange()`, compaction complete |
 | `isCompacting` | `boolean` | Set true on trigger, false on complete/error |
-| `lastCompactTime` | `number` | Updated after each compaction; used by cooldown |
+| `lastCompactTime` | `number` | Successful save/completion observation time; matching persisted scope may restore it |
+| `lastAttemptTime` | `number` | Session-only attempt-start retry backoff; cleared on reset/model/branch invalidation or success |
+| `admissionScope` | session/model/checkpoint provenance or null | Invalidated before admission on mismatched branch/checkpoint/context edit |
+| `attemptAnchor` | session/model/start leaf or null | Independently fences stale callbacks even before a guard scope exists |
+| `lastAttemptTiming`, `pendingTiming` | session-only generation/commit observations | Reset by session/model/epoch transitions; draft-ready differs from save confirmation |
 | `lastCompactTokens` | `number` | Updated post-compaction; used by regrowth guard |
 | `lastCompactTurnIndex` | `number` | Reset to -1 on `agent_start` (turnIndex is run-scoped); set on auto-compaction |
 | `pendingAutoCompactTurnIndex` | `number \| null` | Set by `turn_end`; consumed by `agent_settled`; cleared on reset/model change/manual-native compaction |
-| `lastModelKey` | `string \| null` | Set on model_select; never reset |
+| `lastModelKey` | `string \| null` | Set on model_select; full session reset clears it before restoration |
 | `lastCompaction` | `CompactionTelemetry \| null` | Set on session_compact |
 | `echoInjected` | `boolean` | Set true after context reorder; false on compaction |
 | `toolOutputPruning` | `ToolOutputPruningState` | Own sub-state with its own reset |
 | `telemetryPersistenceIssues` | `TelemetryPersistenceIssue[]` | Capped at 5 most-recent |
 
 **Reset triggers:**
-- `session_start` → full `reset()` + load persisted telemetry
+- `session_start` → fence callbacks, drain telemetry writes/forget acknowledgement, full `reset()` + restore diagnostics and only matching scoped controls
 - `model_select` (model change) → `resetOnModelChange(key)`: resets everything except `lastModelKey` and `telemetryPersistenceIssues`
-- `session_shutdown` → `toolOutputPruning.reset()` only
+- `session_tree` → reconcile scope/attempt anchors before the next automatic admission
+- `session_shutdown` → fence callbacks, drain writes/forget acknowledgement, reset pruning state
 
 **Guard helpers:**
-- `isOnCooldown(cooldownMs)` — `Date.now() - lastCompactTime < cooldownMs`
+- `isOnCooldown(cooldownMs)` — successful-completion cooldown OR session-only attempt-start backoff
 - `isRegrowthBelowThreshold(tokens, regrowth)` — token growth since last compaction < 1000 tokens (`REGROWTH_TOKENS`)
 - `isSameTurn(turnIndex)` — prevents double-trigger within same turn
 
