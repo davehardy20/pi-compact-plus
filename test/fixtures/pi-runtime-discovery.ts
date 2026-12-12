@@ -8,6 +8,7 @@ import {
 	statSync,
 } from "node:fs";
 import { delimiter, dirname, isAbsolute, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const LIMIT = 65_536;
 
@@ -105,4 +106,42 @@ export function resolvePiTestRuntime(
 	} catch {
 		throw new Error(`Pi ${version} test runtime is incomplete or mismatched`);
 	}
+}
+
+/** Select the project SDK already resolved by tests; never install or relabel it. */
+export function resolveProjectPiTestRuntime(
+	version = process.env.PI_COMPACT_PLUS_TEST_SDK_VERSION ?? "1.7.0",
+	resolvePackage: (specifier: string) => string = (specifier) =>
+		import.meta.resolve(specifier),
+): { version: string; root: string } {
+	if (
+		version.length > 64 ||
+		!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)
+	) {
+		throw new Error(
+			"Project Pi test SDK target must be an exact stable version",
+		);
+	}
+	let root = "";
+	for (const name of ["pi-coding-agent", "pi-agent-core", "pi-ai"]) {
+		const specifier = `@earendil-works/${name}`;
+		try {
+			const entry = fileURLToPath(resolvePackage(specifier));
+			const packageRoot = dirname(dirname(entry));
+			const pkg = manifest(join(packageRoot, "package.json"));
+			if (
+				pkg.name !== specifier ||
+				pkg.version !== version ||
+				!statSync(entry).isFile()
+			) {
+				throw new Error("Project SDK package mismatch");
+			}
+			if (name === "pi-coding-agent") root = realpathSync(packageRoot);
+		} catch {
+			throw new Error(
+				`Project Pi ${version} test runtime is missing, incomplete or mismatched (${specifier})`,
+			);
+		}
+	}
+	return { version, root };
 }

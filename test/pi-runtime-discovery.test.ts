@@ -8,14 +8,17 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { afterEach, expect, it } from "vitest";
+import { pathToFileURL } from "node:url";
+import { afterEach, expect, it, vi } from "vitest";
 import {
 	findInstalledPiRuntime,
 	resolvePiTestRuntime,
+	resolveProjectPiTestRuntime,
 } from "./fixtures/pi-runtime-discovery.js";
 
 const directories: string[] = [];
 afterEach(() => {
+	vi.unstubAllEnvs();
 	for (const directory of directories.splice(0)) {
 		rmSync(directory, { recursive: true, force: true });
 	}
@@ -99,8 +102,8 @@ it("rejects oversized discovery inputs/manifests", () => {
 	expect(findInstalledPiRuntime("0.87.1", installed.bin)).toBeUndefined();
 });
 
-function compatibilityFixture() {
-	const installed = installation({ version: "1.5.2" });
+function compatibilityFixture(version = "1.5.2") {
+	const installed = installation({ version });
 	for (const name of ["pi-coding-agent", "pi-ai", "pi-agent-core"]) {
 		const root = join(installed.root, "..", name);
 		mkdirSync(join(root, "dist"), { recursive: true });
@@ -109,12 +112,89 @@ function compatibilityFixture() {
 			join(root, "package.json"),
 			JSON.stringify({
 				name: `@earendil-works/${name}`,
-				version: "1.5.2",
+				version,
 			}),
 		);
 	}
 	return installed.root;
 }
+
+function projectResolver(root: string) {
+	return (specifier: string) =>
+		pathToFileURL(join(root, "..", specifier.split("/")[1], "dist/index.js"))
+			.href;
+}
+
+it("keeps the locked project target unless an exact candidate is selected", () => {
+	vi.stubEnv("PI_COMPACT_PLUS_TEST_SDK_VERSION", undefined);
+	const root = compatibilityFixture("1.7.0");
+	expect(resolveProjectPiTestRuntime(undefined, projectResolver(root))).toEqual(
+		{
+			version: "1.7.0",
+			root,
+		},
+	);
+});
+
+it.each(["1.10.0", "2.0.0"])(
+	"selects candidate Pi %s only when all resolved SDK packages match",
+	(version) => {
+		vi.stubEnv("PI_COMPACT_PLUS_TEST_SDK_VERSION", version);
+		const root = compatibilityFixture(version);
+		expect(
+			resolveProjectPiTestRuntime(undefined, projectResolver(root)),
+		).toEqual({
+			version,
+			root,
+		});
+	},
+);
+
+it.each([
+	"",
+	"latest",
+	"^1.10.0",
+	"1.10",
+	"01.10.0",
+	"1.10.0-rc.1",
+	"1.10.0+build",
+])(
+	"rejects nonexact or unsupported candidate selector %j before resolving packages",
+	(version) => {
+		const resolver = vi.fn();
+		expect(() => resolveProjectPiTestRuntime(version, resolver)).toThrow(
+			/exact stable version/,
+		);
+		expect(resolver).not.toHaveBeenCalled();
+	},
+);
+
+it("does not relabel an installed SDK when the requested candidate is absent", () => {
+	const root = compatibilityFixture("1.7.0");
+	expect(() =>
+		resolveProjectPiTestRuntime("1.10.0", projectResolver(root)),
+	).toThrow(/missing, incomplete or mismatched/);
+});
+
+it("rejects a separately resolved peer from another SDK version", () => {
+	const root = compatibilityFixture("1.10.0");
+	const oldRoot = compatibilityFixture("1.7.0");
+	const current = projectResolver(root);
+	const old = projectResolver(oldRoot);
+	expect(() =>
+		resolveProjectPiTestRuntime("1.10.0", (specifier) =>
+			specifier.endsWith("/pi-ai") ? old(specifier) : current(specifier),
+		),
+	).toThrow(/missing, incomplete or mismatched/);
+});
+
+it("fails a requested project target with no resolvable SDK instead of skipping", () => {
+	expect(() =>
+		resolveProjectPiTestRuntime("1.10.0", () => {
+			throw new Error("Package not installed");
+		}),
+	).toThrow(/missing, incomplete or mismatched/);
+});
 
 it("accepts a complete explicit compatibility fixture without PATH discovery", () => {
 	const root = compatibilityFixture();

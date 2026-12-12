@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { expect, it, vi } from "vitest";
 
@@ -21,7 +21,10 @@ vi.mock("@earendil-works/pi-coding-agent", () => ({
 import { runCustomCompaction } from "../src/compact.js";
 import { prepareBudgetedCompactionFocus } from "../src/compaction-intent.js";
 import { resolveCompactionRuntimeCompatibility } from "../src/compatibility.js";
-import { findInstalledPiRuntime } from "./fixtures/pi-runtime-discovery.js";
+import {
+	findInstalledPiRuntime,
+	resolveProjectPiTestRuntime,
+} from "./fixtures/pi-runtime-discovery.js";
 import { VALID_STRUCTURED_SUMMARY } from "./fixtures/structured-summary.js";
 
 const runtimes = [
@@ -37,14 +40,7 @@ const runtimes = [
 			process.env.PI_COMPACT_PLUS_TEST_PI_101_ROOT ??
 			findInstalledPiRuntime("1.0.1"),
 	},
-	{
-		version: "1.7.0",
-		root: dirname(
-			dirname(
-				fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent")),
-			),
-		),
-	},
+	resolveProjectPiTestRuntime(),
 ];
 
 const completedRuntimes: string[] = [];
@@ -189,10 +185,11 @@ it.for(runtimes)(
 				capture,
 			),
 		).rejects.toBe(marker);
+		const legacyHelper = version === "0.87.1" || version === "1.0.1";
 		expect(outputCaps).toEqual(
-			version === "1.7.0" ? [undefined, undefined] : [13_107, 8192],
+			legacyHelper ? [13_107, 8192] : [undefined, undefined],
 		);
-		expect(guided).toEqual([true, version === "1.7.0"]);
+		expect(guided).toEqual([true, !legacyHelper]);
 		const budgeted = await prepareBudgetedCompactionFocus(
 			[budgetSource],
 			budgetPreparation,

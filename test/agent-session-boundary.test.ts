@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import type { AssistantMessage, Context } from "@earendil-works/pi-ai";
 import type { Model } from "@earendil-works/pi-ai/compat";
 import type {
@@ -42,7 +42,10 @@ import {
 import { CompactionState } from "../src/state.js";
 import { ToolOutputPruningCoordinator } from "../src/tool-output-pruning/coordinator.js";
 import { getEffectiveUsage } from "../src/usage.js";
-import { findInstalledPiRuntime } from "./fixtures/pi-runtime-discovery.js";
+import {
+	findInstalledPiRuntime,
+	resolveProjectPiTestRuntime,
+} from "./fixtures/pi-runtime-discovery.js";
 import { VALID_STRUCTURED_SUMMARY } from "./fixtures/structured-summary.js";
 
 const runtimes = [
@@ -58,14 +61,7 @@ const runtimes = [
 			process.env.PI_COMPACT_PLUS_TEST_PI_101_ROOT ??
 			findInstalledPiRuntime("1.0.1"),
 	},
-	{
-		version: "1.7.0",
-		root: dirname(
-			dirname(
-				fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent")),
-			),
-		),
-	},
+	resolveProjectPiTestRuntime(),
 ];
 
 vi.mock("../src/persist.js", () => ({

@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import {
 	type AssistantMessage,
@@ -41,6 +41,7 @@ import {
 import { ToolOutputPruningCoordinator } from "../src/tool-output-pruning/coordinator.js";
 import { getEffectiveUsage } from "../src/usage.js";
 import { createMockPi } from "./fixtures/extension.js";
+import { resolveProjectPiTestRuntime } from "./fixtures/pi-runtime-discovery.js";
 import { VALID_STRUCTURED_SUMMARY } from "./fixtures/structured-summary.js";
 import { STRATA_NO_ROOM_CONTEXT_OVERFLOW } from "./fixtures/summarization-errors.js";
 
@@ -140,23 +141,13 @@ it.each(["standard", "hard"] as const)(
 	},
 );
 
-// Resolve the installed, lockfile-controlled SDK; never use a global Pi path.
-const sdkRoot = dirname(
-	fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent")),
-);
+// The default is locked; explicit candidates must match every resolved SDK package.
+const projectRuntime = resolveProjectPiTestRuntime();
 const sdkCompaction = await import(
 	/* @vite-ignore */ pathToFileURL(
-		join(sdkRoot, "core/compaction/compaction.js"),
+		join(projectRuntime.root, "dist/core/compaction/compaction.js"),
 	).href
 );
-function installedVersion(specifier: string): string {
-	const entry = fileURLToPath(import.meta.resolve(specifier));
-	return (
-		JSON.parse(
-			readFileSync(join(dirname(entry), "../package.json"), "utf8"),
-		) as { version: string }
-	).version;
-}
 
 function user(text: string): UserMessage {
 	return {
@@ -731,7 +722,7 @@ it.each([
 	},
 );
 
-it("Pi 1.7.0: real SDK tool turn -> safe cut -> streamed summary -> echo -> continuation, with retained redirect", async () => {
+it(`Pi ${projectRuntime.version}: real SDK tool turn -> safe cut -> streamed summary -> echo -> continuation, with retained redirect`, async () => {
 	const manifest = JSON.parse(
 		readFileSync(new URL("../package.json", import.meta.url), "utf8"),
 	) as { devDependencies: Record<string, string> };
@@ -741,7 +732,6 @@ it("Pi 1.7.0: real SDK tool turn -> safe cut -> streamed summary -> echo -> cont
 		"@earendil-works/pi-ai",
 	]) {
 		expect(manifest.devDependencies[pkg], pkg).toBe("1.7.0");
-		expect(installedVersion(pkg), pkg).toBe("1.7.0");
 	}
 	const session = SessionManager.inMemory();
 	session.appendMessage(user("Investigate the old issue."));

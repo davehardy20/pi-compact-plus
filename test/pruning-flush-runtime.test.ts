@@ -26,13 +26,17 @@ import { CompactionState } from "../src/state.js";
 import { ToolOutputPruningCoordinator } from "../src/tool-output-pruning/coordinator.js";
 import { SUMMARIZER_SYSTEM_PROMPT } from "../src/tool-output-pruning/summarizer.js";
 import { getEffectiveUsage } from "../src/usage.js";
-import { resolvePiTestRuntime } from "./fixtures/pi-runtime-discovery.js";
+import {
+	resolvePiTestRuntime,
+	resolveProjectPiTestRuntime,
+} from "./fixtures/pi-runtime-discovery.js";
 import { VALID_STRUCTURED_SUMMARY } from "./fixtures/structured-summary.js";
 
 const installedRoot = resolvePiTestRuntime("1.5.2", {
 	root: process.env.PI_COMPACT_PLUS_TEST_PI_152_ROOT,
 	required: process.env.PI_COMPACT_PLUS_TEST_REQUIRE_RUNTIMES === "1",
 });
+const projectLabel = `project ${resolveProjectPiTestRuntime().version}`;
 const API = "compact-plus-flush-fixture";
 const PROVIDER = "offline-flush-fixture";
 const cases = [
@@ -45,15 +49,15 @@ const cases = [
 ] as const;
 
 for (const scenario of cases) {
-	it.for(["project 1.7.0", "compatibility 1.5.2"])(
+	it.for([projectLabel, "compatibility 1.5.2"])(
 		`%s SDK: ${scenario}`,
 		async (version, test) => {
-			if (version !== "project 1.7.0" && !installedRoot) {
+			if (version !== projectLabel && !installedRoot) {
 				test.skip();
 				return;
 			}
 			const sdk: typeof projectSdk =
-				version === "project 1.7.0"
+				version === projectLabel
 					? projectSdk
 					: await import(
 							pathToFileURL(join(installedRoot ?? "", "dist/index.js")).href
