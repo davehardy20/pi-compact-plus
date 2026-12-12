@@ -200,7 +200,9 @@ Returns `{ telemetry: PersistedTelemetry | null, issue: TelemetryPersistenceIssu
 
 ### Save (`saveTelemetryWithDiagnostics`)
 
-Called after every compaction, focus-echo injection, and model change:
+Requested after compaction, focus-echo injection, and model change. The serialized writer captures a deep invocation-time snapshot and skips an identical complete snapshot only after `saved: true`. Failed or throwing saves remain retryable; changes to guards, scope or diagnostics still write even with identical echo text. Session start/shutdown drain ordered writes and forget the acknowledgement. Each fresh context still receives its echo.
+
+Actual saves:
 1. Validate the path and run the ancestor walk; reject a target that would sit **directly in** the trust root (it must live in a subdirectory, e.g. `~/.pi/agent/state/`).
 2. Ensure the directory exists (`mkdir -p`, mode `0o700`), re-inspect it, then harden its mode to `0o700` through an `O_DIRECTORY | O_NOFOLLOW` handle. A write-only (`0300`-style) directory that cannot be opened for reading falls back to a checked-pathname `chmod` with a re-inspection before and after — an explicitly documented ancestor-swap race window.
 3. Write the payload to `<file>.tmp-<uuid>` opened exclusively (`O_CREAT | O_EXCL | O_NOFOLLOW`, mode `0o600`), `chmod` via the handle, re-inspect the target path, then atomically `rename` over the telemetry file.

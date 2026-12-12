@@ -25,6 +25,8 @@ COMPACT_PLUS_EXPERIMENTAL_TOOL_OUTPUT_PRUNING=true
 COMPACT_PLUS_TOOL_OUTPUT_PRUNING_MODE=agent-message
 ```
 
+The context transform resolves current settings before branch inspection. Disabled pruning and an empty finalized-record index return without branch reads; enabled records retain full branch/edit/identity validation. Settings remain live on each context event.
+
 ## Pipeline
 
 ```
