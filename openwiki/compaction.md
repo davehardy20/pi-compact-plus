@@ -339,3 +339,7 @@ npx vitest run test/session-branch-view.test.ts # Branch view projection
 ### Structural key work bounds
 
 Overflow keys stop array element and object property value reads after the 10,000-node or 512-depth budget. Partial keys remain non-cacheable; notice deduplication and later request measurement still work. `Object.keys` enumerates names before bounded value access, so key enumeration/allocation remains proportional to object width. Encountered getter/proxy failures produce only a session-local count, never exception text.
+
+### Previous memory rendering
+
+Verified custom history requests set `previousSummaryRendering: "sdk"`: Pi renders the normalized previous memory once, while Compact+ instructions retain direction-change and section-merging rules. Custom split inputs still combine both source ranges into one request and preserve split guidance. Generic prompt calls default to inline memory; native/tree/legacy/recovery templates retain their own rendering. Real SDK tests count the unique prior-memory payload in ordinary/split and standard/hard requests and verify preparation is not mutated. Payload reduction does not establish provider latency or cost savings.

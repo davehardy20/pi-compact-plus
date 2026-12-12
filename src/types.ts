@@ -116,6 +116,8 @@ export interface CheckpointData extends SessionSnapshot {
 
 export interface SummaryInstructionOptions {
 	previousSummary?: string;
+	/** Custom history helpers already render this memory; generic callers default inline. */
+	previousSummaryRendering?: "inline" | "sdk";
 	customInstructions?: string;
 	isSplitTurn: boolean;
 	turnPrefixCount: number;

@@ -1,0 +1,46 @@
+{
+  "method": "Real locked Pi1.7 helper with scripted offline transport, synthetic canonical previous memory, matching ordinary/split standard/hard inputs. Full rendered context JSON byte count; chars/4 is only a serialized-size estimate, not billed tokens.",
+  "beforeSource": "dd9385ad (same production tree as merged8b6a0528)",
+  "afterSource": "S6 single-previous-memory change",
+  "rows": [
+    {
+      "mode": "standard",
+      "split": false,
+      "beforeRenderedJsonBytes": 7929,
+      "afterRenderedJsonBytes": 7264,
+      "bytesRemoved": 665,
+      "beforeSerializedCharsDiv4": 1978,
+      "afterSerializedCharsDiv4": 1813
+    },
+    {
+      "mode": "standard",
+      "split": true,
+      "beforeRenderedJsonBytes": 8251,
+      "afterRenderedJsonBytes": 7586,
+      "bytesRemoved": 665,
+      "beforeSerializedCharsDiv4": 2058,
+      "afterSerializedCharsDiv4": 1893
+    },
+    {
+      "mode": "hard",
+      "split": false,
+      "beforeRenderedJsonBytes": 8082,
+      "afterRenderedJsonBytes": 7417,
+      "bytesRemoved": 665,
+      "beforeSerializedCharsDiv4": 2016,
+      "afterSerializedCharsDiv4": 1851
+    },
+    {
+      "mode": "hard",
+      "split": true,
+      "beforeRenderedJsonBytes": 8404,
+      "afterRenderedJsonBytes": 7739,
+      "bytesRemoved": 665,
+      "beforeSerializedCharsDiv4": 2096,
+      "afterSerializedCharsDiv4": 1931
+    }
+  ],
+  "providerLatency": null,
+  "providerCost": null,
+  "semanticQualityChange": null
+}
