@@ -49,3 +49,75 @@ export function admissionScopeMatches(
 		scope.modelKey === current.modelKey
 	);
 }
+
+export interface CompactionAttemptAnchor {
+	readonly sessionId: string;
+	readonly modelKey: string;
+	readonly leafId: string;
+}
+
+export function readAttemptAnchor(
+	ctx: AdmissionContext,
+): CompactionAttemptAnchor | null {
+	try {
+		const branch = ctx.sessionManager.getBranch();
+		const sessionId = ctx.sessionManager.getSessionId();
+		const key = modelKey(ctx.model);
+		const leafId = branch.at(-1)?.id;
+		return sessionId && key && leafId
+			? { sessionId, modelKey: key, leafId }
+			: null;
+	} catch {
+		return null;
+	}
+}
+
+export function attemptRemainsOnBranch(
+	anchor: CompactionAttemptAnchor,
+	ctx: AdmissionContext,
+): boolean {
+	try {
+		if (
+			anchor.sessionId !== ctx.sessionManager.getSessionId() ||
+			anchor.modelKey !== modelKey(ctx.model)
+		)
+			return false;
+		const branch = ctx.sessionManager.getBranch();
+		const index = branch.findIndex((entry) => entry.id === anchor.leafId);
+		return (
+			index >= 0 &&
+			!branch.slice(index + 1).some((entry) => entry.type === "context_edit")
+		);
+	} catch {
+		return false;
+	}
+}
+
+/** Callback results are host-owned, but only their actual saved checkpoint anchors controls. */
+export function completionMatchesCheckpoint(
+	ctx: AdmissionContext,
+	anchor: CompactionAttemptAnchor | null,
+	result:
+		| { summary: string; firstKeptEntryId: string; tokensBefore: number }
+		| undefined,
+): boolean {
+	if (!anchor || !result || !attemptRemainsOnBranch(anchor, ctx)) return false;
+	try {
+		const branch = ctx.sessionManager.getBranch();
+		const checkpoint = [...branch]
+			.reverse()
+			.find((entry) => entry.type === "compaction");
+		return (
+			!!checkpoint &&
+			checkpoint.type === "compaction" &&
+			checkpoint.id !== anchor.leafId &&
+			branch.findIndex((entry) => entry.id === checkpoint.id) >
+				branch.findIndex((entry) => entry.id === anchor.leafId) &&
+			checkpoint.summary === result.summary &&
+			checkpoint.firstKeptEntryId === result.firstKeptEntryId &&
+			checkpoint.tokensBefore === result.tokensBefore
+		);
+	} catch {
+		return false;
+	}
+}

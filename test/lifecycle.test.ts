@@ -24,7 +24,19 @@ function createMockCtx(options?: {
 		model: { provider: "test", id: "model" },
 		sessionManager: {
 			getSessionId: () => "session",
-			getBranch: () => [{ type: "compaction", id: "saved" }],
+			getBranch: vi
+				.fn()
+				.mockReturnValueOnce([{ type: "message", id: "before" }])
+				.mockReturnValue([
+					{ type: "message", id: "before" },
+					{
+						type: "compaction",
+						id: "saved",
+						summary: "summary",
+						firstKeptEntryId: "before",
+						tokensBefore: 100,
+					},
+				]),
 		},
 		hasUI: true,
 		compact: vi.fn(),
@@ -134,10 +146,14 @@ describe("executeCompaction", () => {
 		const onSettled = vi.fn();
 		const ctx = createMockCtx();
 		(ctx.compact as ReturnType<typeof vi.fn>).mockImplementation(
-			({ onComplete }: { onComplete?: () => void }) => {
+			({ onComplete }: { onComplete?: (result?: unknown) => void }) => {
 				// A session transition happened while the attempt was in flight.
 				state.invalidateCompactionCallbacks();
-				onComplete?.();
+				onComplete?.({
+					summary: "summary",
+					firstKeptEntryId: "before",
+					tokensBefore: 100,
+				} as never);
 			},
 		);
 
@@ -200,8 +216,13 @@ describe("executeCompaction", () => {
 		const pi = createMockPi();
 
 		(ctx.compact as ReturnType<typeof vi.fn>).mockImplementation(
-			({ onComplete }: { onComplete?: () => void }) => {
-				if (onComplete) onComplete();
+			({ onComplete }: { onComplete?: (result?: unknown) => void }) => {
+				if (onComplete)
+					onComplete({
+						summary: "summary",
+						firstKeptEntryId: "before",
+						tokensBefore: 100,
+					} as never);
 			},
 		);
 
@@ -230,7 +251,12 @@ describe("executeCompaction", () => {
 		const pi = createMockPi();
 		ctx.compact.mockImplementation(
 			({ onComplete }: { onComplete: (result: unknown) => void }) => {
-				onComplete({ estimatedTokensAfter: 42_000 });
+				onComplete({
+					summary: "summary",
+					firstKeptEntryId: "before",
+					tokensBefore: 100,
+					estimatedTokensAfter: 42_000,
+				});
 			},
 		);
 
@@ -291,8 +317,13 @@ describe("executeCompaction", () => {
 		const pi = createMockPi();
 
 		(ctx.compact as ReturnType<typeof vi.fn>).mockImplementation(
-			({ onComplete }: { onComplete?: () => void }) => {
-				if (onComplete) onComplete();
+			({ onComplete }: { onComplete?: (result?: unknown) => void }) => {
+				if (onComplete)
+					onComplete({
+						summary: "summary",
+						firstKeptEntryId: "before",
+						tokensBefore: 100,
+					} as never);
 			},
 		);
 
@@ -323,8 +354,13 @@ describe("executeCompaction", () => {
 		const pi = createMockPi();
 
 		(ctx.compact as ReturnType<typeof vi.fn>).mockImplementation(
-			({ onComplete }: { onComplete?: () => void }) => {
-				if (onComplete) onComplete();
+			({ onComplete }: { onComplete?: (result?: unknown) => void }) => {
+				if (onComplete)
+					onComplete({
+						summary: "summary",
+						firstKeptEntryId: "before",
+						tokensBefore: 100,
+					} as never);
 			},
 		);
 
@@ -386,8 +422,13 @@ describe("executeCompaction", () => {
 		const pi = createMockPi();
 
 		(ctx.compact as ReturnType<typeof vi.fn>).mockImplementation(
-			({ onComplete }: { onComplete?: () => void }) => {
-				if (onComplete) onComplete();
+			({ onComplete }: { onComplete?: (result?: unknown) => void }) => {
+				if (onComplete)
+					onComplete({
+						summary: "summary",
+						firstKeptEntryId: "before",
+						tokensBefore: 100,
+					} as never);
 			},
 		);
 
@@ -433,8 +474,13 @@ describe("executeCompaction", () => {
 		const pi = createMockPi();
 
 		(ctx.compact as ReturnType<typeof vi.fn>).mockImplementation(
-			({ onComplete }: { onComplete?: () => void }) => {
-				if (onComplete) onComplete();
+			({ onComplete }: { onComplete?: (result?: unknown) => void }) => {
+				if (onComplete)
+					onComplete({
+						summary: "summary",
+						firstKeptEntryId: "before",
+						tokensBefore: 100,
+					} as never);
 			},
 		);
 
@@ -659,7 +705,12 @@ describe("executeCompaction stale extension context handling", () => {
 			const callbacks = ctx.compact.mock.calls[0]?.[0];
 			if (!callbacks) throw new Error("compaction callbacks missing");
 			if (callbackName === "onComplete") {
-				callbacks.onComplete({ estimatedTokensAfter: 42_000 });
+				callbacks.onComplete({
+					summary: "summary",
+					firstKeptEntryId: "before",
+					tokensBefore: 100,
+					estimatedTokensAfter: 42_000,
+				});
 			} else {
 				callbacks.onError(new Error("old session failed"));
 			}
@@ -684,8 +735,13 @@ describe("executeCompaction stale extension context handling", () => {
 		});
 
 		(ctx.compact as ReturnType<typeof vi.fn>).mockImplementation(
-			({ onComplete }: { onComplete?: () => void }) => {
-				if (onComplete) onComplete();
+			({ onComplete }: { onComplete?: (result?: unknown) => void }) => {
+				if (onComplete)
+					onComplete({
+						summary: "summary",
+						firstKeptEntryId: "before",
+						tokensBefore: 100,
+					} as never);
 			},
 		);
 
@@ -751,8 +807,13 @@ describe("executeCompaction stale extension context handling", () => {
 		});
 
 		(ctx.compact as ReturnType<typeof vi.fn>).mockImplementation(
-			({ onComplete }: { onComplete?: () => void }) => {
-				if (onComplete) onComplete();
+			({ onComplete }: { onComplete?: (result?: unknown) => void }) => {
+				if (onComplete)
+					onComplete({
+						summary: "summary",
+						firstKeptEntryId: "before",
+						tokensBefore: 100,
+					} as never);
 			},
 		);
 
@@ -784,8 +845,13 @@ describe("executeCompaction stale extension context handling", () => {
 		});
 
 		(ctx.compact as ReturnType<typeof vi.fn>).mockImplementation(
-			({ onComplete }: { onComplete?: () => void }) => {
-				if (onComplete) onComplete();
+			({ onComplete }: { onComplete?: (result?: unknown) => void }) => {
+				if (onComplete)
+					onComplete({
+						summary: "summary",
+						firstKeptEntryId: "before",
+						tokensBefore: 100,
+					} as never);
 			},
 		);
 

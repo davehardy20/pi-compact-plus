@@ -205,6 +205,82 @@ describe("session-scoped compaction admission", () => {
 		expect(f.state.lastCompactTokens).toBe(0);
 		expect(f.state.isCompacting).toBe(false);
 	});
+	it.each(["fresh", "legacy"])(
+		"fences an unbound %s attempt even when the new branch has a checkpoint",
+		(kind) => {
+			const f = fixture();
+			if (kind === "legacy")
+				f.state.restoreAdmission(
+					{ lastCompactTime: 123, lastCompactTokens: 210000 },
+					f.ctx,
+				);
+			executeCompaction(
+				"standard",
+				{
+					objective: "repair",
+					blockers: [],
+					decisions: [],
+					activeFiles: [],
+					dependencyChain: [],
+				},
+				f.state,
+				f.ctx,
+				{} as never,
+			);
+			const complete = vi.mocked(f.ctx.compact).mock.calls[0][0]?.onComplete;
+			const epoch = f.state.currentCompactionEpoch;
+			f.manager.branch(f.user);
+			const other = f.manager.appendMessage({
+				role: "user",
+				content: "Different task",
+				timestamp: 3,
+			});
+			f.manager.appendCompaction("Other summary", other, 200000);
+			f.state.reconcileAdmission(f.ctx);
+			expect(f.state.currentCompactionEpoch).toBeGreaterThan(epoch);
+			complete?.({ estimatedTokensAfter: 99000 } as never);
+			expect(f.state.lastCompactTokens).toBe(0);
+			expect(f.state.admissionScope).toBeNull();
+			expect(f.state.isCompacting).toBe(false);
+		},
+	);
+	it.each(["missing", "mismatched", "saved"])(
+		"binds callback estimates only to a matching new saved checkpoint: %s",
+		(kind) => {
+			const f = fixture();
+			executeCompaction(
+				"standard",
+				{
+					objective: "repair",
+					blockers: [],
+					decisions: [],
+					activeFiles: [],
+					dependencyChain: [],
+				},
+				f.state,
+				f.ctx,
+				{} as never,
+			);
+			const result = {
+				summary: "New summary",
+				firstKeptEntryId: f.retained,
+				tokensBefore: 205000,
+				estimatedTokensAfter: 99000,
+			};
+			if (kind !== "missing")
+				f.manager.appendCompaction(
+					kind === "saved" ? result.summary : "Different",
+					f.retained,
+					205000,
+				);
+			vi.mocked(f.ctx.compact).mock.calls[0][0]?.onComplete?.(result);
+			expect(f.state.lastCompactTokens).toBe(kind === "saved" ? 205000 : 0);
+			expect(f.state.admissionScope?.checkpointId ?? null).toBe(
+				kind === "saved" ? f.manager.getLeafId() : null,
+			);
+		},
+	);
+
 	it("discards malformed scope without discarding historical diagnostics", async () => {
 		const dir = mkdtempSync(join(tmpdir(), "compact-scope-"));
 		try {

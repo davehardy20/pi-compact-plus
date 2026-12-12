@@ -651,14 +651,27 @@ describe("@davehardy20/pi-compact-plus", () => {
 			});
 			const agentStart = pi.events.get("agent_start")?.[0];
 			if (!agentStart) throw new Error("agent_start handler missing");
+			ctx.sessionManager.getBranch.mockReturnValue([
+				{ type: "message", id: "before" },
+			]);
 			await agentStart({}, ctx);
 			await settleAutoTurn(pi, ctx, 0);
 			expect(ctx.compact).toHaveBeenCalledTimes(1);
 			ctx.getContextUsage.mockReturnValue(undefined);
 			ctx.sessionManager.getBranch.mockReturnValue([
-				{ type: "compaction", id: "saved" },
+				{ type: "message", id: "before" },
+				{
+					type: "compaction",
+					id: "saved",
+					summary: "summary",
+					firstKeptEntryId: "before",
+					tokensBefore: 100,
+				},
 			]);
 			ctx.compact.mock.calls[0]?.[0]?.onComplete?.({
+				summary: "summary",
+				firstKeptEntryId: "before",
+				tokensBefore: 100,
 				estimatedTokensAfter: 40_000,
 			} as never);
 			expect(__test__.getLastCompactTokens()).toBe(40_000);
@@ -4691,11 +4704,26 @@ describe("Compact+ lifecycle order", () => {
 
 		const ctx = createMockCtx({ contextWindow: 100000 });
 		ctx.sessionManager.getBranch.mockReturnValue([
-			{ type: "compaction", id: "saved" },
+			{ type: "message", id: "before" },
 		]);
 		(ctx.compact as ReturnType<typeof vi.fn>).mockImplementation(
-			({ onComplete }: { onComplete?: () => void }) => {
-				if (onComplete) onComplete();
+			({ onComplete }: { onComplete?: (result?: unknown) => void }) => {
+				ctx.sessionManager.getBranch.mockReturnValue([
+					{ type: "message", id: "before" },
+					{
+						type: "compaction",
+						id: "saved",
+						summary: "summary",
+						firstKeptEntryId: "before",
+						tokensBefore: 100,
+					},
+				]);
+				if (onComplete)
+					onComplete({
+						summary: "summary",
+						firstKeptEntryId: "before",
+						tokensBefore: 100,
+					} as never);
 			},
 		);
 
@@ -4844,11 +4872,26 @@ describe("Compact+ lifecycle order", () => {
 
 		// Trigger executeCompaction to set selectedMode before session_before_compact
 		ctx.sessionManager.getBranch.mockReturnValue([
-			{ type: "compaction", id: "saved" },
+			{ type: "message", id: "before" },
 		]);
 		(ctx.compact as ReturnType<typeof vi.fn>).mockImplementation(
-			({ onComplete }: { onComplete?: () => void }) => {
-				if (onComplete) onComplete();
+			({ onComplete }: { onComplete?: (result?: unknown) => void }) => {
+				ctx.sessionManager.getBranch.mockReturnValue([
+					{ type: "message", id: "before" },
+					{
+						type: "compaction",
+						id: "saved",
+						summary: "summary",
+						firstKeptEntryId: "before",
+						tokensBefore: 100,
+					},
+				]);
+				if (onComplete)
+					onComplete({
+						summary: "summary",
+						firstKeptEntryId: "before",
+						tokensBefore: 100,
+					});
 			},
 		);
 

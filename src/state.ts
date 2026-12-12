@@ -1,7 +1,10 @@
 import {
 	type AdmissionContext,
 	admissionScopeMatches,
+	attemptRemainsOnBranch,
 	type CompactionAdmissionScope,
+	type CompactionAttemptAnchor,
+	readAttemptAnchor,
 	readCompactionAdmissionScope,
 } from "./compaction-admission.js";
 import type { CompactionTiming } from "./compaction-timing.js";
@@ -24,6 +27,7 @@ export class CompactionState {
 	lastTriggerAuto = false;
 	lastCompactTokens = 0;
 	admissionScope: CompactionAdmissionScope | null = null;
+	attemptAnchor: CompactionAttemptAnchor | null = null;
 	lastModelKey: string | null = null;
 	lastCompactTurnIndex = -1;
 	/** Latest completed assistant turn awaiting the safe agent_settled boundary. */
@@ -66,6 +70,7 @@ export class CompactionState {
 	/** Reject callbacks from compactions started before a session transition. */
 	invalidateCompactionCallbacks(): void {
 		this.compactionEpoch++;
+		this.attemptAnchor = null;
 		this.pendingRecovery = null;
 		this.lastAttemptTiming = null;
 		this.pendingTiming = null;
@@ -168,10 +173,15 @@ export class CompactionState {
 		else this.clearAdmission();
 	}
 
+	trackAttempt(ctx: AdmissionContext): void {
+		this.attemptAnchor = readAttemptAnchor(ctx);
+	}
+
 	reconcileAdmission(ctx: AdmissionContext): void {
 		if (
-			this.admissionScope &&
-			!admissionScopeMatches(this.admissionScope, ctx)
+			(this.admissionScope &&
+				!admissionScopeMatches(this.admissionScope, ctx)) ||
+			(this.attemptAnchor && !attemptRemainsOnBranch(this.attemptAnchor, ctx))
 		) {
 			this.clearAdmission();
 			// A completion callback from the old branch cannot restore its baseline.

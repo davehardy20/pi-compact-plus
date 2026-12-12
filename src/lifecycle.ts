@@ -1,4 +1,8 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import {
+	attemptRemainsOnBranch,
+	completionMatchesCheckpoint,
+} from "./compaction-admission.js";
 import { buildSummaryInstructions } from "./prompts.js";
 import type { CompactionState } from "./state.js";
 import type { CompactionMode, CurrentFocus } from "./types.js";
@@ -105,6 +109,8 @@ export function executeCompaction(
 ): void {
 	state.selectedMode = mode;
 	state.isCompacting = true;
+	state.trackAttempt(ctx);
+	const attemptAnchor = state.attemptAnchor;
 	const compactionEpoch = state.currentCompactionEpoch;
 	// The decline stamp is attempt-scoped. The compaction epoch only moves on a
 	// session transition, so a stamp left over from an earlier attempt must not
@@ -121,6 +127,8 @@ export function executeCompaction(
 		customInstructions: instructions,
 		onComplete: (result) => {
 			options?.onSettled?.();
+			if (attemptAnchor && !attemptRemainsOnBranch(attemptAnchor, ctx))
+				state.reconcileAdmission(ctx);
 			if (state.currentCompactionEpoch !== compactionEpoch) return;
 			settleAttempt(state, { clearPending: false, resetTokens: false });
 			state.lastCompactTime = state.lastCompaction?.timestamp ?? Date.now();
@@ -138,7 +146,14 @@ export function executeCompaction(
 							estimate > 0
 						? estimate
 						: 0;
-			state.bindAdmission(ctx);
+			if (completionMatchesCheckpoint(ctx, attemptAnchor, result))
+				state.bindAdmission(ctx);
+			else
+				state.restoreAdmission(
+					{ lastCompactTime: 0, lastCompactTokens: 0 },
+					ctx,
+				);
+			state.attemptAnchor = null;
 			options?.persist?.();
 			if (options?.sendContinuation) {
 				safeSendContinuation(pi);
