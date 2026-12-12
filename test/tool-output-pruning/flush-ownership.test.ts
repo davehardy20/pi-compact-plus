@@ -10,10 +10,24 @@ import {
 } from "../fixtures/tool-output-pruning.js";
 
 const mocks = vi.hoisted(() => ({ summarizeBatch: vi.fn() }));
-vi.mock("../../src/tool-output-pruning/summarizer.js", () => mocks);
+vi.mock(
+	"../../src/tool-output-pruning/summarizer.js",
+	async (importOriginal) => ({
+		...(await importOriginal<
+			typeof import("../../src/tool-output-pruning/summarizer.js")
+		>()),
+		...mocks,
+	}),
+);
 const settings = makeToolOutputPruningSettings();
 const ctx = {
-	model: undefined,
+	model: {
+		id: "offline",
+		provider: "test",
+		api: "openai-completions",
+		contextWindow: 128000,
+		maxTokens: 4096,
+	} as never,
 	hasUI: false,
 	ui: { notify: vi.fn() },
 	modelRegistry: { find: vi.fn(), getApiKeyAndHeaders: vi.fn() },

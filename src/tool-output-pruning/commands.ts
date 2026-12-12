@@ -6,7 +6,11 @@
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { type FlushResult, flushPendingBatches } from "./lifecycle.js";
+import {
+	type FlushFreshness,
+	type FlushResult,
+	flushPendingBatches,
+} from "./lifecycle.js";
 import { isToolOutputPruningEnabled } from "./policy.js";
 import {
 	PROTECTED_EXCLUDED_TOOLS,
@@ -154,6 +158,7 @@ export function formatPruningStatusLines(
 }
 
 export interface ManualFlushDependencies {
+	freshness?: FlushFreshness;
 	state: ToolOutputPruningState;
 	settings: ToolOutputPruningSettings;
 	ctx: ExtensionContext;
@@ -207,6 +212,7 @@ export async function manualFlushPendingBatches(
 		ctx,
 		branchEntries,
 		pi,
+		deps.freshness,
 	);
 
 	if (result.ok) {

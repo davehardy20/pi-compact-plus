@@ -329,3 +329,28 @@ Test fixtures: `test/fixtures/tool-output-pruning.ts`.
 - **When changing record limits**, update `types.ts` constants and ensure `state.ts` bounded-add logic is consistent.
 - **When changing branch matching**, update `recordMatchesBranchEntry()` and test with `record-identity.test.ts` + `coordinator.test.ts`.
 - **Sub-agents run with `--no-extensions`** and do not inherit pruning behavior. This is a Pi limitation, not a Compact+ bug.
+
+## Bounded atomic chunk planning
+
+Capture retains up to 50 records per turn and 100 pending records. A flush preflights
+**all** requests before dispatch: at most four sequential logical calls, at most
+32 records per call and 100 total, 8,000 source characters per record and 800,000
+total, 16,384 reserved output tokens per call and 65,536 total. The full rendered
+context JSON plus response allowance must fit the model window under a characters/4
+estimate with wrapper padding. This estimate is not a tokenizer guarantee; provider
+retries/physical wire calls are not counted by the logical limit.
+
+`request-plan.ts` jointly chooses chunk size and output allowance from model ceilings,
+JSON identity/schema overhead and an initial **256-character concise summary target**,
+bounded by `toolOutputSummaryMaxChars`. That setting remains a storage upper limit,
+not promised output capacity per record. Very small/unknown output ceilings or a
+complete plan needing more than four calls decline before the first request.
+Source truncation stays explicit; no retry or parallel request fan-out is added.
+
+Before/after each chunk and before final publication, generation/abort ownership,
+current model/settings and current branch output eligibility must still match.
+Missing/duplicate response refs, changed input, later-chunk failure, abort or reset
+publishes no summaries. Every chunk must succeed before indexing and the single
+metadata append; durable-capacity checks still apply. In-memory rollback after an
+append exception is not a filesystem rollback guarantee if Pi's append outcome is
+ambiguous. Existing active-worker tracking remains authoritative across resets.

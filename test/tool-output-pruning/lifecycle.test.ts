@@ -11,7 +11,7 @@ import { ToolOutputPruningState } from "../../src/tool-output-pruning/state.js";
 import type { ToolOutputRecord } from "../../src/tool-output-pruning/types.js";
 import {
 	MAX_FINALIZED_RECORDS,
-	MAX_SUMMARIZER_INPUTS_PER_BATCH,
+	MAX_PENDING_RECORDS,
 } from "../../src/tool-output-pruning/types.js";
 import {
 	DISABLED_TOOL_OUTPUT_PRUNING_SETTINGS,
@@ -660,10 +660,10 @@ describe("flushPendingBatches", () => {
 });
 
 describe("buildSummarizerInputs atomic resolution", () => {
-	it(`returns null when inputs exceed MAX_SUMMARIZER_INPUTS_PER_BATCH (${MAX_SUMMARIZER_INPUTS_PER_BATCH})`, () => {
+	it(`returns null when inputs exceed MAX_PENDING_RECORDS (${MAX_PENDING_RECORDS})`, () => {
 		const branchEntries: Array<{ id: string; message: AgentMessage }> = [];
 		const pendingRecords: ToolOutputRecord[] = [];
-		for (let i = 0; i < MAX_SUMMARIZER_INPUTS_PER_BATCH + 10; i++) {
+		for (let i = 0; i < MAX_PENDING_RECORDS + 10; i++) {
 			branchEntries.push({
 				id: `e${i}`,
 				message: makeToolResult({
