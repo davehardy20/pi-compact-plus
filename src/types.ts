@@ -1,5 +1,5 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
-
+import type { CompactionTiming } from "./compaction-timing.js";
 import type { CompactionVerdict } from "./compaction-verdict.js";
 
 export type CompactionExecutionPath = "custom" | "native-fallback";
@@ -61,6 +61,7 @@ export interface CompactPlusStatus {
 	cooldownActive: boolean;
 	cooldownRemainingMs: number;
 	lastCompaction: CompactionTelemetry | null;
+	lastAttemptTiming?: CompactionTiming | null;
 	/**
 	 * The typed outcome of Compact+'s most recent compaction decision, read from the coordinator
 	 * accessor rather than the prose side channel. Status prose is derived from `verdict.reason`,

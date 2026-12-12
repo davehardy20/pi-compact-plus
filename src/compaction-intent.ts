@@ -89,6 +89,7 @@ export async function prepareBudgetedCompactionFocus<
 	options: {
 		model: SummaryModel | null | undefined;
 		thinkingLevel?: SummaryThinking;
+		onMeasurement?: () => void;
 		renderInstructions: (focus: CurrentFocus) => string;
 		signal?: AbortSignal;
 	},
@@ -122,8 +123,9 @@ export async function prepareBudgetedCompactionFocus<
 		return reject();
 	}
 	const eligibleTurns = collectOmittedCompactionUserTurns(projected, source);
-	const measure = (instructions?: string) =>
-		measureSummaryRequestTokens({
+	const measure = (instructions?: string) => {
+		options.onMeasurement?.();
+		return measureSummaryRequestTokens({
 			messages: source,
 			model,
 			reserveTokens: reserve,
@@ -134,6 +136,7 @@ export async function prepareBudgetedCompactionFocus<
 			thinkingLevel: options.thinkingLevel,
 			...(options.signal ? { signal: options.signal } : {}),
 		});
+	};
 	// Observe the installed SDK's allowance rather than assuming a reserve fraction.
 	const baseline = await measure();
 	if (!baseline) return reject();

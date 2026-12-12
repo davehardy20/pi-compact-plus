@@ -1,5 +1,22 @@
 # Compaction Policy
 
+## Session-local generation timings
+
+`/compact-plus status` reports the latest custom summary's preparation/budget,
+explicit auth lookup, SDK helper, validation and total generation durations.
+The monotonic measurements live only in `CompactionState.lastAttemptTiming`;
+they contain no prompt, credentials or provider metadata and are not persisted.
+Registry-owned auth and native generation are unavailable at this boundary,
+not zero. SDK helper calls, injected stream calls and budget captures are
+separate counts; none claims physical provider-wire request counts.
+
+`draft-ready` means generation returned a usable draft. Save remains pending
+until the current branch contains the matching attempt marker, summary and cut
+in the same session. Rejected/replaced drafts are unconfirmed; the observer does
+not authorize saves or change Pi's writer. Session/model reset discards timing,
+and stale generation cannot republish it. `src/compaction-timing.ts` owns the
+recorder; tests use a controlled monotonic clock and offline SDK requests.
+
 > Threshold resolution, band computation, auto-compaction guard cascade, compatibility execution paths, summary generation, and validation.
 
 ## Threshold modes

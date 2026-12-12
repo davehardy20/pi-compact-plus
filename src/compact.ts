@@ -13,6 +13,10 @@ import {
 } from "./compaction-freshness.js";
 import { prepareBudgetedCompactionFocus } from "./compaction-intent.js";
 import { captureCompactionRecovery } from "./compaction-recovery.js";
+import type {
+	CompactionTiming,
+	CompactionTimingRecorder,
+} from "./compaction-timing.js";
 import type { CompactionRuntimeCompatibility } from "./compatibility.js";
 import {
 	getAssistantIdBearingToolCallBlocks,
@@ -41,6 +45,7 @@ import {
 import type { CompactionMode, CurrentFocus } from "./types.js";
 
 export interface CompactionAttemptResult {
+	timing?: CompactionTiming;
 	result: CompactionResult | undefined;
 	fallbackReason: string | null;
 	/** Decline stale or oversized custom work; never fall back using this cut. */
@@ -421,6 +426,7 @@ interface PreparedCompactionContext {
 }
 
 interface CompactionIntent {
+	timing?: CompactionTimingRecorder;
 	focus?: CurrentFocus;
 	projected?: AgentMessage[];
 	customInstructions?: string;
@@ -630,7 +636,48 @@ export async function runCustomCompaction(
 	signal?: AbortSignal,
 	intent?: CompactionIntent,
 ): Promise<CompactionAttemptResult> {
+	const result = await executeCustomCompaction(
+		preparation,
+		mode,
+		ctx,
+		compatibility,
+		signal,
+		intent,
+	);
+	if (!intent?.timing) return result;
+	const generation = result.result
+		? "draft-ready"
+		: result.fallbackReason === "compaction aborted" || result.cancel
+			? "cancelled"
+			: result.requestOverflow
+				? "declined"
+				: "failed";
+	return { ...result, timing: intent.timing.finish(generation) };
+}
+
+async function executeCustomCompaction(
+	preparation: CompactionPreparation,
+	mode: CompactionMode,
+	ctx: ExtensionContext,
+	compatibility: CompactionRuntimeCompatibility,
+	signal?: AbortSignal,
+	intent?: CompactionIntent,
+): Promise<CompactionAttemptResult> {
 	const requestSignal = selectCompactionSignal(signal, ctx.signal);
+	const timing = intent?.timing;
+	const originalStream = compatibility.streamFn;
+	const measuredCompatibility =
+		timing && originalStream
+			? {
+					...compatibility,
+					streamFn: (
+						...args: Parameters<NonNullable<typeof compatibility.streamFn>>
+					) => {
+						timing.streamCalls++;
+						return originalStream(...args);
+					},
+				}
+			: compatibility;
 	try {
 		const model = ctx.model;
 		if (!model) {
@@ -693,7 +740,11 @@ export async function runCustomCompaction(
 			const auth: Awaited<ReturnType<ModelRegistry["getApiKeyAndHeaders"]>> =
 				compatibility.streamRoute === "registry"
 					? { ok: true }
-					: await registry.getApiKeyAndHeaders(model);
+					: timing
+						? await timing.measure("auth", () =>
+								registry.getApiKeyAndHeaders(model),
+							)
+						: await registry.getApiKeyAndHeaders(model);
 			const afterAuth = cancelled();
 			if (afterAuth) return afterAuth;
 			if (!auth.ok) return authUnavailableResult();
@@ -702,18 +753,27 @@ export async function runCustomCompaction(
 				instructions,
 				model,
 				auth,
-				compatibility,
+				compatibility: measuredCompatibility,
 				signal: requestSignal,
 			});
 			const beforeProvider = cancelled();
 			if (beforeProvider) return beforeProvider;
 			try {
-				const result = await compactRunner(...compactArgs);
+				if (timing) timing.helperCalls++;
+				const result = timing
+					? await timing.measure("summary", () => compactRunner(...compactArgs))
+					: await compactRunner(...compactArgs);
 				return cancelled(true) ?? { result, fallbackReason: null };
 			} catch (error) {
 				return cancelled(true) ?? classifyRequestError(error);
 			}
 		};
+		const finalize = (...args: Parameters<typeof finalizeCompactionAttempt>) =>
+			timing
+				? timing.measureSync("validation", () =>
+						finalizeCompactionAttempt(...args),
+					)
+				: finalizeCompactionAttempt(...args);
 		const capturedRecovery =
 			intent?.enableRecovery === true &&
 			intent.isCurrent &&
@@ -722,6 +782,7 @@ export async function runCustomCompaction(
 			compatibility.streamFn &&
 			compatibility.streamRoute
 				? captureCompactionRecovery({
+						timing,
 						preparation,
 						projected: intent.projected,
 						customInstructions: intent.customInstructions,
@@ -737,7 +798,7 @@ export async function runCustomCompaction(
 								cancelled(true) ??
 								(attempt.fallbackReason !== null
 									? attempt
-									: finalizeCompactionAttempt(attempt.result))
+									: finalize(attempt.result))
 							);
 						},
 					})
@@ -748,39 +809,50 @@ export async function runCustomCompaction(
 					return freshnessFailure ? { ...attempt, freshnessFailure } : attempt;
 				}
 			: undefined;
-		const actualPreparation = prepareCompactionIntent(preparation, mode);
-		const focusSource = getCompactionFocusSource(preparation);
-		const budgeted = await prepareBudgetedCompactionFocus(
-			intent?.projected ?? focusSource,
-			actualPreparation,
-			{
-				model,
-				signal: requestSignal,
-				thinkingLevel,
-				renderInstructions: (focus) =>
-					buildSummaryInstructions(
-						mode,
-						intent?.focus
-							? {
-									...intent.focus,
-									intentEvidence: focus.intentEvidence
-										? {
-												...focus.intentEvidence,
-												priorObjective: intent.focus.objective,
-											}
-										: undefined,
-								}
-							: focus,
-						{
-							previousSummary: actualPreparation.previousSummary,
-							customInstructions: intent?.customInstructions,
-							isSplitTurn: actualPreparation.isSplitTurn,
-							turnPrefixCount:
-								actualPreparation.turnPrefixMessages?.length ?? 0,
-						},
-					),
-			},
-		);
+		const prepare = async () => {
+			const actualPreparation = prepareCompactionIntent(preparation, mode);
+			const focusSource = getCompactionFocusSource(preparation);
+			const budgeted = await prepareBudgetedCompactionFocus(
+				intent?.projected ?? focusSource,
+				actualPreparation,
+				{
+					model,
+					signal: requestSignal,
+					thinkingLevel,
+					onMeasurement: timing
+						? () => {
+								timing.budgetCaptures++;
+							}
+						: undefined,
+					renderInstructions: (focus) =>
+						buildSummaryInstructions(
+							mode,
+							intent?.focus
+								? {
+										...intent.focus,
+										intentEvidence: focus.intentEvidence
+											? {
+													...focus.intentEvidence,
+													priorObjective: intent.focus.objective,
+												}
+											: undefined,
+									}
+								: focus,
+							{
+								previousSummary: actualPreparation.previousSummary,
+								customInstructions: intent?.customInstructions,
+								isSplitTurn: actualPreparation.isSplitTurn,
+								turnPrefixCount:
+									actualPreparation.turnPrefixMessages?.length ?? 0,
+							},
+						),
+				},
+			);
+			return { actualPreparation, focusSource, budgeted };
+		};
+		const { focusSource, budgeted } = timing
+			? await timing.measure("preparation", prepare)
+			: await prepare();
 		const afterBudget = cancelled();
 		if (afterBudget) return afterBudget;
 		if (budgeted.transcriptOverflow) {
@@ -833,7 +905,7 @@ export async function runCustomCompaction(
 			return recovery(budgeted.measuredTotalTokens);
 		}
 		if (attempt.fallbackReason !== null) return attempt;
-		return finalizeCompactionAttempt(
+		return finalize(
 			attempt.result,
 			getCompactionClassifiedCounts(prepared, mode),
 			budgeted.evidenceTrimmed !== undefined

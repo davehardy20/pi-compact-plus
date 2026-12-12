@@ -1,0 +1,63 @@
+{
+  "ordinaryCustomPrompt": {
+    "priorSummaryCopies": 2,
+    "hasPrefix": false,
+    "maxTokens": "omitted/model-default",
+    "promptChars": 8191
+  },
+  "splitCustomPrompt": {
+    "priorSummaryCopies": 2,
+    "hasPrefix": true,
+    "maxTokens": "omitted/model-default",
+    "promptChars": 8533
+  },
+  "priorSummaryTelemetry": {
+    "previousSummarySupplied": true,
+    "previousSummaryPresent": false
+  },
+  "unscopedRegrowthBaseline": {
+    "oldSessionTokens": 210000,
+    "newSessionTokens": 205000,
+    "startsWithRestoredBaseline": 0,
+    "startsWithoutRestoredBaseline": 1
+  },
+  "unrelatedValidation": {
+    "before": {
+      "blockers": [
+        "git push rejected: permission denied to upstream repository"
+      ],
+      "errors": [
+        "git push rejected: permission denied to upstream repository"
+      ]
+    },
+    "after": {
+      "blockers": [],
+      "errors": []
+    }
+  },
+  "disabledPruning": {
+    "contextRequests": 3,
+    "rawBranchReads": 3
+  },
+  "focusEchoPersistence": {
+    "freshContextRequests": 2,
+    "persistenceCalls": 2,
+    "echoTextUnchanged": true
+  },
+  "structuralBudget": {
+    "documentedNodeBudget": 10000,
+    "arrayItemsRead": 20000,
+    "markedPartial": true
+  },
+  "pruningBatchLimits": {
+    "captured": 33,
+    "summarizerInputAccepted": false
+  },
+  "cooldownAfterSlowSummary": {
+    "summaryDurationMs": 180000,
+    "configuredCooldownMs": 120000,
+    "lastCompactTime": 1000000,
+    "completionTime": 1180000,
+    "onCooldown": false
+  }
+}

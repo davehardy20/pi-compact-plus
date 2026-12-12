@@ -111,6 +111,7 @@ export function registerCompactPlusCommands(
 					isCompacting: state.isCompacting,
 					lastCompactTime: state.lastCompactTime,
 					lastCompaction: state.lastCompaction,
+					lastAttemptTiming: state.lastAttemptTiming,
 					lastVerdict: compactionCoordinator.getLastVerdict(),
 					lastInjectedEcho: state.lastInjectedEcho,
 					telemetryPersistenceIssues: state.telemetryPersistenceIssues,
@@ -160,6 +161,7 @@ export function buildStatusSnapshot(args: {
 	isCompacting: boolean;
 	lastCompactTime: number;
 	lastCompaction: CompactionTelemetry | null;
+	lastAttemptTiming?: CompactPlusStatus["lastAttemptTiming"];
 	lastVerdict: Readonly<CompactionVerdict> | null;
 	lastInjectedEcho: string | null;
 	telemetryPersistenceIssues?: TelemetryPersistenceIssue[];
@@ -198,6 +200,7 @@ export function buildStatusSnapshot(args: {
 		cooldownActive: cooldownRemainingMs > 0,
 		cooldownRemainingMs,
 		lastCompaction: args.lastCompaction,
+		lastAttemptTiming: args.lastAttemptTiming,
 		lastVerdict: args.lastVerdict,
 		lastInjectedEcho: args.lastInjectedEcho,
 		telemetryPersistenceIssues: args.telemetryPersistenceIssues ?? [],
@@ -425,6 +428,7 @@ export function formatStatusLines(status: CompactPlusStatus): string[] {
 			: []),
 		...formatTelemetryIssueLines(status.telemetryPersistenceIssues),
 		...formatLastCompactionLines(status.lastCompaction),
+		...formatAttemptTiming(status.lastAttemptTiming),
 		...formatTopLevelFallback(topLevelFallback),
 		...(status.lastVerdict?.freshnessFailure
 			? [
@@ -432,5 +436,18 @@ export function formatStatusLines(status: CompactPlusStatus): string[] {
 				]
 			: []),
 		...formatLastFocusEchoLines(status, compactionFallback, verdictFallback),
+	];
+}
+
+function formatAttemptTiming(
+	timing: CompactPlusStatus["lastAttemptTiming"],
+): string[] {
+	if (!timing) return [];
+	const ms = (value: number | null) =>
+		value === null ? "unavailable" : `${Math.round(value)}ms`;
+	return [
+		`  Latest summary generation (session only): ${timing.generation}; save=${timing.commit}; total=${ms(timing.totalMs)}`,
+		`    Preparation=${ms(timing.phases.preparation)}; auth=${ms(timing.phases.auth)}; SDK summary=${ms(timing.phases.summary)}; validation=${ms(timing.phases.validation)}`,
+		`    SDK helper calls=${timing.helperCalls ?? "unavailable"}; stream calls=${timing.streamCalls ?? "unavailable"}; budget captures=${timing.budgetCaptures ?? "unavailable"}`,
 	];
 }

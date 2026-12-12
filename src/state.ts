@@ -1,3 +1,4 @@
+import type { CompactionTiming } from "./compaction-timing.js";
 import type { CompactionVerdict } from "./compaction-verdict.js";
 import { ToolOutputPruningState } from "./tool-output-pruning/state.js";
 import type {
@@ -21,6 +22,14 @@ export class CompactionState {
 	/** Latest completed assistant turn awaiting the safe agent_settled boundary. */
 	pendingAutoCompactTurnIndex: number | null = null;
 	lastCompaction: CompactionTelemetry | null = null;
+	lastAttemptTiming: CompactionTiming | null = null;
+	/** In-memory payload binding for observation only, never permission to save. */
+	pendingTiming: {
+		marker: string;
+		sessionId: string;
+		summary: string;
+		firstKeptEntryId: string;
+	} | null = null;
 	pendingCompaction: CompactionTelemetry | null = null;
 	/** Awaiting Pi's transactional commit, not yet a successful compaction. */
 	pendingBoundaryMarker: string | null = null;
@@ -48,6 +57,8 @@ export class CompactionState {
 	invalidateCompactionCallbacks(): void {
 		this.compactionEpoch++;
 		this.pendingRecovery = null;
+		this.lastAttemptTiming = null;
+		this.pendingTiming = null;
 		this.lastIssuedCompactionInstructions = null;
 	}
 
@@ -120,6 +131,13 @@ export class CompactionState {
 	}
 
 	clearPendingCompaction(): void {
+		if (this.lastAttemptTiming?.commit === "pending") {
+			this.lastAttemptTiming = Object.freeze({
+				...this.lastAttemptTiming,
+				commit: "unconfirmed",
+			});
+		}
+		this.pendingTiming = null;
 		this.pendingCompaction = null;
 		this.pendingBoundaryMarker = null;
 		this.pendingRecovery = null;
