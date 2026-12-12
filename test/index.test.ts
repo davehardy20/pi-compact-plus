@@ -1033,6 +1033,26 @@ describe("@davehardy20/pi-compact-plus", () => {
 		expect(instructions).not.toContain("Poisoned custom-message decision");
 	});
 
+	it("injects identical echoes into fresh context arrays without repeating acknowledged disk writes", async () => {
+		const pi = createMockPi();
+		compactPlusExtension(pi as never);
+		const context = pi.events.get("context")?.[0];
+		if (!context) throw Error("context handler missing");
+		const ctx = createMockCtx();
+		const fresh = () => ({
+			messages: [
+				{ role: "compactionSummary", summary: VALID_STRUCTURED_SUMMARY },
+				{ role: "user", content: "Continue with the current task." },
+			],
+		});
+		const first = (await context(fresh(), ctx)) as { messages: unknown[] };
+		const second = (await context(fresh(), ctx)) as { messages: unknown[] };
+		expect(first.messages).toEqual(second.messages);
+		expect(first.messages.length).toBeGreaterThan(2);
+		expect(persist.saveTelemetryWithDiagnostics).toHaveBeenCalledTimes(1);
+		expect(ctx.sessionManager.getBranch).not.toHaveBeenCalled();
+	});
+
 	it("drains a pending telemetry save before loading a replacement session", async () => {
 		let finishSave!: (result: { saved: boolean; issue: null }) => void;
 		const heldSave = new Promise<{ saved: boolean; issue: null }>((resolve) => {

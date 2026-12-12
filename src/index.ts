@@ -106,12 +106,18 @@ export default function compactPlusExtension(pi: ExtensionAPI) {
 		toolOutputPruning,
 		compactionCoordinator,
 		persistTelemetrySnapshot: telemetryWriter.persist,
-		waitForTelemetryPersistence: telemetryWriter.drain,
+		waitForTelemetryPersistence: async () => {
+			await telemetryWriter.drain();
+			telemetryWriter.forgetAcknowledgement();
+		},
 	});
 }
 
 export const __test__ = {
-	resetState: () => state.reset(),
+	resetState: () => {
+		state.reset();
+		telemetryWriter.forgetAcknowledgement();
+	},
 	getSelectedMode: () => state.selectedMode,
 	getLastCompactTime: () => state.lastCompactTime,
 	getIsCompacting: () => state.isCompacting,

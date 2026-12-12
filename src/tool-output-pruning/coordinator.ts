@@ -341,11 +341,17 @@ export class ToolOutputPruningCoordinator {
 		messages: AgentMessage[],
 		ctx: BranchProviderContext,
 	): ApplyPruningResult | undefined {
+		const settings = this.getSettings();
+		if (
+			!isToolOutputPruningEnabled(settings) ||
+			this.state.finalizedRecords.length === 0
+		)
+			return undefined;
 		return applyToolOutputPruning(
 			messages,
 			currentPruningMessageEntries(ctx),
 			this.state,
-			this.getSettings(),
+			settings,
 		);
 	}
 
