@@ -145,7 +145,7 @@ Single mutable state container for all compaction and pruning state. See [archit
 **Guard provenance:** Version 4 binds cooldown/regrowth baselines to the session ID, model key and newest committed checkpoint on the active branch. Legacy, malformed and mismatched scopes restore historical diagnostics but reset admission controls. Same-session restart and harmless custom appends preserve a matching baseline. Rewind, a different checkpoint or any subsequent context edit invalidates it before either automatic admission path; tree reconciliation also fences old completion callbacks and clears pending attempt state. An unavailable branch/session cannot establish a scope. Fresh and legacy attempts separately capture their starting branch anchor; a callback can seed a baseline only when its result matches a new descendant checkpoint.
 
 **Guard helpers:**
-- `isOnCooldown(cooldownMs)`: `Date.now() - lastCompactTime < cooldownMs`
+- `isOnCooldown(cooldownMs)`: active successful-completion cooldown OR session-only attempt-start backoff. `lastCompactTime` stores confirmed completion time; historical trigger time remains `lastCompaction.timestamp`. Failed attempts do not update successful completion or persist a retry timer.
 - `isRegrowthBelowThreshold(tokens, regrowthTokens)`: `lastCompactTokens > 0 && currentTokens - lastCompactTokens < regrowthTokens`
 - `isSameTurn(turnIndex)`: `turnIndex === lastCompactTurnIndex`
 

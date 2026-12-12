@@ -60,6 +60,7 @@ export interface CompactPlusStatus {
 	isCompacting: boolean;
 	cooldownActive: boolean;
 	cooldownRemainingMs: number;
+	attemptBackoffRemainingMs?: number;
 	lastCompaction: CompactionTelemetry | null;
 	lastAttemptTiming?: CompactionTiming | null;
 	/**

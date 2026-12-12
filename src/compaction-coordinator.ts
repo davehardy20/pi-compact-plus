@@ -901,7 +901,7 @@ export class CompactionCoordinator {
 
 		this.state.selectedMode = mode;
 		this.state.isCompacting = true;
-		this.state.lastCompactTime = now;
+		this.state.lastAttemptTime = now;
 		this.state.lastTriggerAuto = true;
 		if (turnIndex !== undefined) {
 			this.state.lastCompactTurnIndex = turnIndex;
@@ -973,6 +973,8 @@ export class CompactionCoordinator {
 				usage.tokens ?? 0,
 			);
 			if (!preparation) return undefined;
+			this.state.lastAttemptTime = Date.now();
+			this.state.trackAttempt(ctx);
 			const attempt = await this.onSessionBeforeCompact(
 				{
 					type: "session_before_compact",
@@ -1672,7 +1674,9 @@ export class CompactionCoordinator {
 				usageTokens: pending.usageTokensAtTrigger,
 			},
 		);
-		this.state.lastCompactTime = this.state.lastCompaction.timestamp;
+		this.state.lastCompactTime = Date.now();
+		this.state.lastAttemptTime = 0;
+		this.state.attemptAnchor = null;
 		this.state.lastInjectedEcho =
 			executionPath === "custom" && typeof entry.summary === "string"
 				? buildPersistedFocusEcho(entry.summary)

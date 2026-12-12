@@ -110,6 +110,7 @@ export function registerCompactPlusCommands(
 					selectedMode: state.selectedMode,
 					isCompacting: state.isCompacting,
 					lastCompactTime: state.lastCompactTime,
+					lastAttemptTime: state.lastAttemptTime,
 					lastCompaction: state.lastCompaction,
 					lastAttemptTiming: state.lastAttemptTiming,
 					lastVerdict: compactionCoordinator.getLastVerdict(),
@@ -146,6 +147,7 @@ export function registerCompactPlusCommands(
 			isCompacting: state.isCompacting,
 			selectedMode: state.selectedMode,
 			lastCompactTime: state.lastCompactTime,
+			lastAttemptTime: state.lastAttemptTime,
 			echoInjected: state.echoInjected,
 			lastModelKey: state.lastModelKey,
 		}),
@@ -160,6 +162,7 @@ export function buildStatusSnapshot(args: {
 	selectedMode: CompactionMode | null;
 	isCompacting: boolean;
 	lastCompactTime: number;
+	lastAttemptTime?: number;
 	lastCompaction: CompactionTelemetry | null;
 	lastAttemptTiming?: CompactPlusStatus["lastAttemptTiming"];
 	lastVerdict: Readonly<CompactionVerdict> | null;
@@ -199,6 +202,15 @@ export function buildStatusSnapshot(args: {
 		isCompacting: args.isCompacting,
 		cooldownActive: cooldownRemainingMs > 0,
 		cooldownRemainingMs,
+		...(args.lastAttemptTime === undefined
+			? {}
+			: {
+					attemptBackoffRemainingMs: getCooldownRemainingMs(
+						now,
+						args.lastAttemptTime,
+						settings,
+					),
+				}),
 		lastCompaction: args.lastCompaction,
 		lastAttemptTiming: args.lastAttemptTiming,
 		lastVerdict: args.lastVerdict,
@@ -420,6 +432,11 @@ export function formatStatusLines(status: CompactPlusStatus): string[] {
 			: null;
 	return [
 		...formatStatusCoreLines(status, settings),
+		...((status.attemptBackoffRemainingMs ?? 0) > 0
+			? [
+					`  Attempt backoff (session): ${Math.ceil((status.attemptBackoffRemainingMs ?? 0) / 1000)}s remaining`,
+				]
+			: []),
 		...formatNativeUsageDetail(status),
 		...((status.summarizationKeyFailures ?? 0) > 0
 			? [
