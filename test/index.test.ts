@@ -651,11 +651,27 @@ describe("@davehardy20/pi-compact-plus", () => {
 			});
 			const agentStart = pi.events.get("agent_start")?.[0];
 			if (!agentStart) throw new Error("agent_start handler missing");
+			ctx.sessionManager.getBranch.mockReturnValue([
+				{ type: "message", id: "before" },
+			]);
 			await agentStart({}, ctx);
 			await settleAutoTurn(pi, ctx, 0);
 			expect(ctx.compact).toHaveBeenCalledTimes(1);
 			ctx.getContextUsage.mockReturnValue(undefined);
+			ctx.sessionManager.getBranch.mockReturnValue([
+				{ type: "message", id: "before" },
+				{
+					type: "compaction",
+					id: "saved",
+					summary: "summary",
+					firstKeptEntryId: "before",
+					tokensBefore: 100,
+				},
+			]);
 			ctx.compact.mock.calls[0]?.[0]?.onComplete?.({
+				summary: "summary",
+				firstKeptEntryId: "before",
+				tokensBefore: 100,
 				estimatedTokensAfter: 40_000,
 			} as never);
 			expect(__test__.getLastCompactTokens()).toBe(40_000);
@@ -1098,8 +1114,8 @@ describe("@davehardy20/pi-compact-plus", () => {
 			path: "/tmp/compact-plus-telemetry.json",
 		});
 		await newSession;
-		expect(__test__.getLastCompactTime()).toBe(123);
-		expect(__test__.getLastCompactTokens()).toBe(456);
+		expect(__test__.getLastCompactTime()).toBe(0);
+		expect(__test__.getLastCompactTokens()).toBe(0);
 	});
 
 	it("ignores an old compaction callback after session shutdown", async () => {
@@ -4461,8 +4477,8 @@ describe("Compact+ lifecycle order", () => {
 		}
 
 		await sessionStartHandler({}, createMockCtx());
-		expect(__test__.getLastCompactTime()).toBe(persistedTime);
-		expect(__test__.getLastCompactTokens()).toBe(persistedTokens);
+		expect(__test__.getLastCompactTime()).toBe(0);
+		expect(__test__.getLastCompactTokens()).toBe(0);
 		expect(__test__.getLastCompaction()).toMatchObject(persistedCompaction);
 
 		await modelSelectHandler(
@@ -4471,8 +4487,8 @@ describe("Compact+ lifecycle order", () => {
 		);
 
 		expect(__test__.getLastModelKey()).toBe("test/model-a");
-		expect(__test__.getLastCompactTime()).toBe(persistedTime);
-		expect(__test__.getLastCompactTokens()).toBe(persistedTokens);
+		expect(__test__.getLastCompactTime()).toBe(0);
+		expect(__test__.getLastCompactTokens()).toBe(0);
 		expect(__test__.getLastCompaction()).toMatchObject(persistedCompaction);
 	});
 
@@ -4524,8 +4540,8 @@ describe("Compact+ lifecycle order", () => {
 		);
 
 		expect(__test__.getLastModelKey()).toBe("test/model-a");
-		expect(__test__.getLastCompactTime()).toBe(persistedTime);
-		expect(__test__.getLastCompactTokens()).toBe(persistedTokens);
+		expect(__test__.getLastCompactTime()).toBe(0);
+		expect(__test__.getLastCompactTokens()).toBe(0);
 		expect(__test__.getLastCompaction()).toMatchObject(persistedCompaction);
 	});
 
@@ -4650,7 +4666,7 @@ describe("Compact+ lifecycle order", () => {
 		expect(__test__.getLastInjectedEcho()).toBeNull();
 	});
 
-	it("restores lastCompactTokens from persisted telemetry on session_start", async () => {
+	it("does not restore unscoped legacy token guards on session_start", async () => {
 		const pi = createMockPi();
 		compactPlusExtension(pi as never);
 		__test__.resetState();
@@ -4674,7 +4690,7 @@ describe("Compact+ lifecycle order", () => {
 		if (!sessionStartHandler) throw new Error("handler not registered");
 
 		await sessionStartHandler({}, createMockCtx());
-		expect(__test__.getLastCompactTokens()).toBe(67890);
+		expect(__test__.getLastCompactTokens()).toBe(0);
 	});
 
 	it("persists lastCompactTokens after onComplete captures post-compaction usage", async () => {
@@ -4687,9 +4703,27 @@ describe("Compact+ lifecycle order", () => {
 		if (!compactPlusCommand) throw new Error("command not registered");
 
 		const ctx = createMockCtx({ contextWindow: 100000 });
+		ctx.sessionManager.getBranch.mockReturnValue([
+			{ type: "message", id: "before" },
+		]);
 		(ctx.compact as ReturnType<typeof vi.fn>).mockImplementation(
-			({ onComplete }: { onComplete?: () => void }) => {
-				if (onComplete) onComplete();
+			({ onComplete }: { onComplete?: (result?: unknown) => void }) => {
+				ctx.sessionManager.getBranch.mockReturnValue([
+					{ type: "message", id: "before" },
+					{
+						type: "compaction",
+						id: "saved",
+						summary: "summary",
+						firstKeptEntryId: "before",
+						tokensBefore: 100,
+					},
+				]);
+				if (onComplete)
+					onComplete({
+						summary: "summary",
+						firstKeptEntryId: "before",
+						tokensBefore: 100,
+					} as never);
 			},
 		);
 
@@ -4837,9 +4871,27 @@ describe("Compact+ lifecycle order", () => {
 		});
 
 		// Trigger executeCompaction to set selectedMode before session_before_compact
+		ctx.sessionManager.getBranch.mockReturnValue([
+			{ type: "message", id: "before" },
+		]);
 		(ctx.compact as ReturnType<typeof vi.fn>).mockImplementation(
-			({ onComplete }: { onComplete?: () => void }) => {
-				if (onComplete) onComplete();
+			({ onComplete }: { onComplete?: (result?: unknown) => void }) => {
+				ctx.sessionManager.getBranch.mockReturnValue([
+					{ type: "message", id: "before" },
+					{
+						type: "compaction",
+						id: "saved",
+						summary: "summary",
+						firstKeptEntryId: "before",
+						tokensBefore: 100,
+					},
+				]);
+				if (onComplete)
+					onComplete({
+						summary: "summary",
+						firstKeptEntryId: "before",
+						tokensBefore: 100,
+					});
 			},
 		);
 
@@ -4882,7 +4934,7 @@ describe("Compact+ lifecycle order", () => {
 		expect(matchingCall).toBeDefined();
 	});
 
-	it("preserves existing lastCompactTokens in session_compact when context usage is unavailable", async () => {
+	it("does not reseed legacy token guards when completion usage is unavailable", async () => {
 		const pi = createMockPi();
 		compactPlusExtension(pi as never);
 		__test__.resetState();
@@ -4915,7 +4967,7 @@ describe("Compact+ lifecycle order", () => {
 		});
 
 		await sessionStartHandler({}, createMockCtx());
-		expect(__test__.getLastCompactTokens()).toBe(55000);
+		expect(__test__.getLastCompactTokens()).toBe(0);
 
 		const ctx = createMockCtx({
 			contextWindow: 100000,
@@ -4950,8 +5002,8 @@ describe("Compact+ lifecycle order", () => {
 			ctx,
 		);
 
-		// Should preserve the prior baseline instead of resetting to 0
-		expect(__test__.getLastCompactTokens()).toBe(55000);
+		// Unscoped legacy state cannot supply an admission baseline.
+		expect(__test__.getLastCompactTokens()).toBe(0);
 	});
 });
 

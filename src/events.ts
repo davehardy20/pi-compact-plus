@@ -51,8 +51,7 @@ export function registerCompactPlusEventHandlers(
 		state.recordTelemetryPersistenceIssue(result.issue);
 		const persisted = result.telemetry;
 		if (persisted) {
-			state.lastCompactTime = persisted.lastCompactTime;
-			state.lastCompactTokens = persisted.lastCompactTokens;
+			state.restoreAdmission(persisted, ctx);
 			state.lastCompaction = persisted.lastCompaction;
 			// The persisted prose is untrusted input at a boundary: map it to a verdict, guard
 			// the shape, then hand it to the coordinator, which stays the only writer. A record
@@ -106,6 +105,7 @@ export function registerCompactPlusEventHandlers(
 
 	pi.on("turn_end", async (event, ctx) => {
 		invalidateAutoCandidate();
+		state.reconcileAdmission(ctx);
 		toolOutputPruning.onTurnEnd({
 			message: event.message,
 			toolResults: event.toolResults as AgentMessage[],
@@ -179,6 +179,7 @@ export function registerCompactPlusEventHandlers(
 
 	pi.on("session_tree", async (_event, ctx) => {
 		invalidateAutoCandidate();
+		state.reconcileAdmission(ctx);
 		toolOutputPruning.onSessionTree(ctx);
 	});
 

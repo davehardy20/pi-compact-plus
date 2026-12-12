@@ -1,7 +1,8 @@
+import type { CompactionAdmissionScope } from "./compaction-admission.js";
 import type { CompactionTelemetry } from "./types.js";
 
 /** Version of the persisted telemetry schema owned by this module. */
-export const PERSIST_VERSION = 3;
+export const PERSIST_VERSION = 4;
 
 export interface PersistedTelemetry {
 	lastCompaction: CompactionTelemetry | null;
@@ -10,6 +11,7 @@ export interface PersistedTelemetry {
 	lastCompactTime: number;
 	lastCompactTokens: number;
 	lastModelKey: string | null;
+	admissionScope?: CompactionAdmissionScope | null;
 	version: number;
 }
 
@@ -138,6 +140,29 @@ export function validatePersistedTelemetry(
 			issues.push("lastCompaction: invalid CompactionTelemetry shape");
 		}
 	}
+	let admissionScope: CompactionAdmissionScope | null | undefined;
+	if (data.admissionScope === null) admissionScope = null;
+	else if (data.admissionScope !== undefined) {
+		const scope = data.admissionScope;
+		if (
+			isRecord(scope) &&
+			[scope.sessionId, scope.checkpointId, scope.modelKey].every(
+				(value) =>
+					typeof value === "string" && value.length > 0 && value.length <= 1024,
+			)
+		) {
+			admissionScope = {
+				sessionId: scope.sessionId as string,
+				checkpointId: scope.checkpointId as string,
+				modelKey: scope.modelKey as string,
+			};
+		} else {
+			admissionScope = null;
+			issues.push(
+				"admissionScope: invalid session/checkpoint/model provenance",
+			);
+		}
+	}
 
 	return {
 		telemetry: {
@@ -147,6 +172,7 @@ export function validatePersistedTelemetry(
 			lastCompactTime,
 			lastCompactTokens,
 			lastModelKey,
+			...(admissionScope !== undefined ? { admissionScope } : {}),
 			version: PERSIST_VERSION,
 		},
 		issues,

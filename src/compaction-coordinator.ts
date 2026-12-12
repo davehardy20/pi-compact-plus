@@ -846,6 +846,7 @@ export class CompactionCoordinator {
 	): Promise<void> {
 		if (this.disableAutoCompaction) return;
 		if (this.isEphemeralHeadlessChild(ctx)) return;
+		this.state.reconcileAdmission(ctx);
 
 		const usage = this.getEffectiveUsage(ctx);
 		const model = ctx.model;
@@ -911,6 +912,7 @@ export class CompactionCoordinator {
 		event: TurnEndEvent,
 		ctx: ExtensionEventContext,
 	): Promise<BoundaryResult | undefined> {
+		this.state.reconcileAdmission(ctx);
 		if (
 			!event.context ||
 			event.outcome !== "completed" ||
@@ -1669,6 +1671,7 @@ export class CompactionCoordinator {
 			postUsage.tokens > 0
 				? postUsage.tokens
 				: 0;
+		this.state.bindAdmission(ctx);
 		await this.persistTelemetrySnapshot();
 	}
 

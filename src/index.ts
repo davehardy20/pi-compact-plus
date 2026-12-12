@@ -66,6 +66,7 @@ const telemetryWriter = createTelemetryWriter({
 		lastInjectedEcho: state.lastInjectedEcho,
 		lastCompactTime: state.lastCompactTime,
 		lastCompactTokens: state.lastCompactTokens,
+		admissionScope: state.admissionScope,
 		lastModelKey: state.lastModelKey,
 	}),
 	save: saveTelemetryWithDiagnostics,

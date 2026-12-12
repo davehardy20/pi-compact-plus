@@ -142,6 +142,8 @@ Single mutable state container for all compaction and pruning state. See [archit
 
 **Summarization diagnostic:** `summarizationKeyFailures` counts exceptions while constructing overflow-verdict keys. It saturates at `Number.MAX_SAFE_INTEGER`, resets on a full session reset, and is not persisted. `/compact-plus status` shows the count only when nonzero. It is separate from telemetry load/save warnings and never stores exception text or caller payloads.
 
+**Guard provenance:** Version 4 binds cooldown/regrowth baselines to the session ID, model key and newest committed checkpoint on the active branch. Legacy, malformed and mismatched scopes restore historical diagnostics but reset admission controls. Same-session restart and harmless custom appends preserve a matching baseline. Rewind, a different checkpoint or any subsequent context edit invalidates it before either automatic admission path; tree reconciliation also fences old completion callbacks and clears pending attempt state. An unavailable branch/session cannot establish a scope. Fresh and legacy attempts separately capture their starting branch anchor; a callback can seed a baseline only when its result matches a new descendant checkpoint.
+
 **Guard helpers:**
 - `isOnCooldown(cooldownMs)`: `Date.now() - lastCompactTime < cooldownMs`
 - `isRegrowthBelowThreshold(tokens, regrowthTokens)`: `lastCompactTokens > 0 && currentTokens - lastCompactTokens < regrowthTokens`
@@ -167,7 +169,8 @@ Sub-state for tool-output pruning. See [tool-output-pruning.md](tool-output-prun
 | `lastCompactTime` | `number` |
 | `lastCompactTokens` | `number` |
 | `lastModelKey` | `string \| null` |
-| `version` | `number` (currently `3`) |
+| `admissionScope` | `{sessionId, checkpointId, modelKey} \| null` (optional legacy field) |
+| `version` | `number` (currently `4`) |
 
 ### Trust root and path validation (`persistPath`)
 
@@ -189,7 +192,7 @@ On `session_start`:
 1. Validate the path against the trust root, then run the ancestor walk (`inspectPath`). Any symlink on the path → `symlink-detected`; no quarantine, telemetry simply not loaded.
 2. Open the leaf with `O_RDONLY | O_NOFOLLOW` through a file handle and read from the handle. `ELOOP` from the no-follow open is also reported as `symlink-detected`.
 3. Parse JSON. If corrupt → quarantine to `<file>.corrupt-<timestamp>` and report `corrupt-json` (with `quarantinePath`).
-4. Validate schema version (1, 2, or current `3` accepted). If unsupported → report `unsupported-version` (no quarantine).
+4. Validate schema version (1, 2, 3, or current `4` accepted). If unsupported → report `unsupported-version` (no quarantine).
 5. If invalid schema → report `invalid-schema`.
 6. Other errors → `read-failed`.
 
@@ -259,6 +262,6 @@ npx vitest run test/tool-output-pruning/settings.test.ts # Pruning settings reso
 
 - **Adding a new setting**: Add to `CompactPlusSettingsFile`, `ResolvedCompactPlusSettings`, `DEFAULT_COMPACT_PLUS_SETTINGS`, and `resolveCompactPlusSettings()`. Add an env var mapping if needed. Add tests in `test/index.test.ts` and/or `test/tool-output-pruning/settings.test.ts`.
 - **Changing defaults**: Update `DEFAULT_COMPACT_PLUS_SETTINGS`. The `DEFAULT_*` exports are derived from this object. Do not change individual `DEFAULT_*` exports independently.
-- **Changing persistence format**: Bump `PERSIST_VERSION` in `telemetry-validation.ts`. Add migration logic in the load path. Old versions will be quarantined as `unsupported-version`.
+- **Changing persistence format**: Bump `PERSIST_VERSION` in `telemetry-validation.ts`. Add migration logic in the load path. Versions 1–3 remain readable; unsupported versions are reported without quarantine.
 - **Adding a new telemetry field**: Add to `PersistedTelemetry`, update `save` and `load` functions, update `CompactionState` and `reset()`.
 - **Do not read the settings file in hot paths.** Settings resolution reads the filesystem. The composition root caches threshold settings at load time.
