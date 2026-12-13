@@ -66,8 +66,7 @@ export interface SummarizeBatchFailure {
 }
 
 export type SummarizeBatchResult =
-	| SummarizeBatchSuccess
-	| SummarizeBatchFailure;
+	SummarizeBatchSuccess | SummarizeBatchFailure;
 
 export const SUMMARIZER_SYSTEM_PROMPT = `You are a concise technical summarizer. Summarize tool outputs for a coding assistant's context window. Preserve key findings, file paths, error messages, and decisions. Omit noise, repetitive formatting, and overly verbose output.`;
 
