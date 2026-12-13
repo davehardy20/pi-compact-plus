@@ -125,8 +125,8 @@ describe("PR Node workflow checks", () => {
 		expect(manifest.scripts.lint).toBe(
 			"biome check src test scripts openwiki/.last-update.json",
 		);
-		expect(manifest.devDependencies["@biomejs/biome"]).toBe("2.6.10");
-		expect(lock.packages["node_modules/@biomejs/biome"].version).toBe("2.6.10");
+		expect(manifest.devDependencies["@biomejs/biome"]).toBe("2.6.11");
+		expect(lock.packages["node_modules/@biomejs/biome"].version).toBe("2.6.11");
 	});
 
 	it("runs the audit policy without ignoring failures", () => {

@@ -44,13 +44,34 @@ try {
 	fail(`Could not parse npm pack --dry-run --json output: ${error}`);
 }
 
-const pack = parsed?.[0];
-const files = Array.isArray(pack?.files)
-	? pack.files.map((file) => file.path).sort()
-	: null;
-if (!files) {
-	fail("npm pack output did not include a files array");
+// npm 12 keys the single-package response by name; older npm returns an array.
+// Ambiguous envelopes and malformed file rows must never become partial evidence.
+const packages = Array.isArray(parsed)
+	? parsed
+	: parsed && typeof parsed === "object"
+		? Object.values(parsed)
+		: [];
+const pack = packages.length === 1 ? packages[0] : null;
+const rows =
+	pack && typeof pack === "object" && Array.isArray(pack.files)
+		? pack.files
+		: null;
+if (
+	!rows ||
+	!rows.every(
+		(file) =>
+			file &&
+			typeof file === "object" &&
+			!Array.isArray(file) &&
+			typeof file.path === "string" &&
+			file.path.length > 0,
+	)
+) {
+	fail(
+		"npm pack output must describe exactly one package with valid file paths",
+	);
 }
+const files = rows.map((file) => file.path).sort();
 
 for (const required of REQUIRED_FILES) {
 	if (!files.includes(required)) {

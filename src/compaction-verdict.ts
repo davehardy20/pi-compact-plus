@@ -52,11 +52,7 @@ import {
  *   abort, a superseded context, or an attempt it cancelled after measuring it.
  */
 export type CompactionVerdictKind =
-	| "accepted"
-	| "trimmed"
-	| "deferred"
-	| "declined"
-	| "cancelled";
+	"accepted" | "trimmed" | "deferred" | "declined" | "cancelled";
 
 export const COMPACTION_VERDICT_KINDS: readonly CompactionVerdictKind[] = [
 	"accepted",

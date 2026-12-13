@@ -33,8 +33,7 @@ export const CRITICAL_HEADINGS: readonly StructuredSummaryHeading[] = [
 ];
 
 export type SummaryValidation =
-	| { valid: true }
-	| { valid: false; reason: string };
+	{ valid: true } | { valid: false; reason: string };
 
 /** A closing fence permits only whitespace after a matching marker. */
 export function parseSummaryFenceMarker(

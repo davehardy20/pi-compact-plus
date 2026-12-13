@@ -1,9 +1,6 @@
 /** Session-local observations of custom summary generation, separate from saving. */
 export type CompactionTimingPhase =
-	| "preparation"
-	| "auth"
-	| "summary"
-	| "validation";
+	"preparation" | "auth" | "summary" | "validation";
 
 export interface CompactionTiming {
 	readonly path: "custom" | "native";

@@ -27,13 +27,7 @@ export type ToolOutputPruningMode = "off" | "agent-message";
 export type ToolOutputSummaryStrategy = "llm";
 export type ToolOutputPruneStrategy = "stub" | "delete";
 export type ToolOutputSummarizerThinking =
-	| "default"
-	| "off"
-	| "minimal"
-	| "low"
-	| "medium"
-	| "high"
-	| "xhigh";
+	"default" | "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
 
 export interface ToolOutputPruningSettings {
 	experimentalToolOutputPruning: boolean;

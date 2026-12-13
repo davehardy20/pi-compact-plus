@@ -13,9 +13,7 @@
  */
 
 export type SummarizationFailureClass =
-	| "context-overflow"
-	| "output-cap"
-	| "provider-error";
+	"context-overflow" | "output-cap" | "provider-error";
 
 export const SUMMARIZATION_CONTEXT_OVERFLOW_REASON =
 	"summarization request exceeded the model context window";
