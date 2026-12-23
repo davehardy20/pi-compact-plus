@@ -109,7 +109,7 @@
 | `index.test.ts` | ~139 | `src/index.ts`, `policy.ts`, `settings.ts`, `focus-echo/*`, `prompts.ts`, `usage.ts` |
 | `persist.test.ts` | — | `src/persist.ts`, `src/telemetry-validation.ts` (via public API) |
 | `agent-session-boundary.test.ts` | — | Real Pi tool-turn transaction, projected system snapshot, commit/confirmation order |
-| `sdk-runtime-regression.test.ts` | — | Real locked Pi 1.7.0 SDK (`compaction-coordinator.ts`, `events.ts`, `usage.ts`, `focus-echo/*`) |
+| `sdk-runtime-regression.test.ts` | — | Real locked Pi 1.9.0 SDK (`compaction-coordinator.ts`, `events.ts`, `usage.ts`, `focus-echo/*`) |
 | `sdk-session-reload.test.ts` | — | `tool-output-pruning/coordinator.ts`, `metadata.ts`, `state.ts` via real Pi JSONL reload |
 | `lifecycle.test.ts` | — | `src/lifecycle.ts` |
 | `classify-extract.test.ts` | — | `src/classify.ts`, `src/session-evidence.ts` |

@@ -127,10 +127,10 @@ function projectResolver(root: string) {
 
 it("keeps the locked project target unless an exact candidate is selected", () => {
 	vi.stubEnv("PI_COMPACT_PLUS_TEST_SDK_VERSION", undefined);
-	const root = compatibilityFixture("1.7.0");
+	const root = compatibilityFixture("1.9.0");
 	expect(resolveProjectPiTestRuntime(undefined, projectResolver(root))).toEqual(
 		{
-			version: "1.7.0",
+			version: "1.9.0",
 			root,
 		},
 	);
@@ -170,7 +170,7 @@ it.each([
 );
 
 it("does not relabel an installed SDK when the requested candidate is absent", () => {
-	const root = compatibilityFixture("1.7.0");
+	const root = compatibilityFixture("1.9.0");
 	expect(() =>
 		resolveProjectPiTestRuntime("1.10.0", projectResolver(root)),
 	).toThrow(/missing, incomplete or mismatched/);
