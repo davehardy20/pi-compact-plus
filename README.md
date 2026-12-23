@@ -487,7 +487,7 @@ npm run package:check
 
 `npm run mutation` runs Stryker with the Vitest runner over `src/**/*.ts`, as
 configured in `stryker.config.json`. It is a local gate rather than part of the PR
-checks job: a full run mutates about 10k sites and took 14m53s on a 12-core machine
+checks job: a full run mutates about 12.5k sites and took 40m20s on an 18-core machine
 (`concurrency: "100%"`), the run recorded in `test/fixtures/mutation-baseline.json`, so
 scope it while iterating with `npx stryker run --mutate src/<file>.ts`.
 
