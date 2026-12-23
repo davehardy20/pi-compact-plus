@@ -110,7 +110,7 @@ export function resolvePiTestRuntime(
 
 /** Select the project SDK already resolved by tests; never install or relabel it. */
 export function resolveProjectPiTestRuntime(
-	version = process.env.PI_COMPACT_PLUS_TEST_SDK_VERSION ?? "1.7.0",
+	version = process.env.PI_COMPACT_PLUS_TEST_SDK_VERSION ?? "1.9.0",
 	resolvePackage: (specifier: string) => string = (specifier) =>
 		import.meta.resolve(specifier),
 ): { version: string; root: string } {

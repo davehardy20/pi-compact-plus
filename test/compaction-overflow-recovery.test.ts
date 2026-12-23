@@ -1606,7 +1606,7 @@ ${"old context ".repeat(90_000)}`),
 				timestamp: 1,
 			}) as unknown as AgentMessage;
 
-		// Characterization against the pinned Pi 1.7.0: serializeConversation drops image
+		// Characterization against the pinned Pi 1.9.0: serializeConversation drops image
 		// blocks before estimateTokens sees the summary conversation. The overflow below is caused entirely by the text payload.
 		expect(
 			await coordinator.onSessionBeforeCompact(
