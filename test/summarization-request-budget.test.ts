@@ -65,7 +65,7 @@ describe("measureSummaryRequestTokens", () => {
 			reserveTokens: 16_384,
 		});
 
-		// Pi 1.7.0 omits the request cap; zero is not a usable default ceiling.
+		// Pi 1.9.0 omits the request cap; zero is not a usable default ceiling.
 		expect(measurement).toBeUndefined();
 		expect(fetchSpy).not.toHaveBeenCalled();
 	});
@@ -91,7 +91,7 @@ describe("measureSummaryRequestTokens", () => {
 			reserveTokens: 16_384,
 		});
 
-		// The pinned Pi 1.7.0 helper serializes text and tool activity while dropping image
+		// The pinned Pi 1.9.0 helper serializes text and tool activity while dropping image
 		// blocks (historical thinking handling is covered separately), so a megabyte of image data is not part of the request being measured and must
 		// not move the guard's numbers.
 		expect(without).toBeDefined();
@@ -107,7 +107,7 @@ describe("measureSummaryRequestTokens", () => {
 			reserveTokens: 16_384,
 		});
 
-		// Pi 1.7.0 omits an explicit cap, so use the configured model ceiling.
+		// Pi 1.9.0 omits an explicit cap, so use the configured model ceiling.
 		expect(measurement?.reservedOutputTokens).toBe(8192);
 	});
 
